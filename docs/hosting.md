@@ -3,8 +3,7 @@
 Checked against the providers' documentation on 24 Dec 2026 (links at the end). Neither workflow has been run yet:
 treat the first run of each as a test.
 
-The two workflow files are delivered in `docs/workflows/`. GitHub only runs workflows found in `.github/workflows/`,
-so move them there before the first push: `mkdir -p .github/workflows && mv docs/workflows/*.yml .github/workflows/`.
+The two workflow files are in `.github/workflows/`.
 
 ## Which one
 
@@ -25,8 +24,7 @@ monthly credits run out.
 
 ## A. GitHub Pages (review site)
 
-1. Create the organisation `Ascenso-IT` (free) in the browser, then push this repository as
-   `Ascenso-IT/ascenso-it.github.io` (commands in the README).
+1. The repository is `ascenso-it/ascenso-it.github.io`, in the free organisation `ascenso-it`.
 2. Repository > Settings > Pages > Build and deployment > Source: **GitHub Actions**.
 3. Push to `main`. The workflow `deploy-pages.yml` builds the site and the PDFs and publishes to
    `https://ascenso-it.github.io/`.

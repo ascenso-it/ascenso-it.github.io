@@ -240,35 +240,25 @@ For anyone changing templates or scripts; content edits do not need this.
 
 ## Deploy
 
-Two workflows, delivered in `docs/workflows/` and switched on by moving them to `.github/workflows/` (see First push):
+Two workflows in `.github/workflows/`:
 
-- `deploy-pages.yml`: GitHub Pages on every push to `main`. Good for the private review stage.
+- `deploy-pages.yml`: builds the site and PDFs and publishes `dist/` to <https://ascenso-it.github.io/> on every push to
+  `main`. Good for the review stage (the site asks search engines to stay away, but anyone with the address can open it).
 - `deploy-cloudflare.yml`: Cloudflare (free plan), off until you switch it on. Recommended for the public site, because
   GitHub Pages' terms do not allow using it as free hosting for an online business.
 
 Step by step, with DNS for `ascenso.it`: [docs/hosting.md](docs/hosting.md).
 
-## First push
+## GitHub Pages setting
 
-The GitHub organisation has to be created by a person in the browser (github.com > your avatar > Your organizations >
-New organization > Free). Then, in this folder:
-
-```bash
-npm install && npm run build
-mkdir -p .github/workflows && mv docs/workflows/*.yml .github/workflows/   # switch on the deploy workflows
-git init -b main
-git add -A
-git commit -m "Ascenso site: first version"
-gh repo create Ascenso-IT/ascenso-it.github.io --public --source=. --push
-```
-
-Then in the repository: Settings > Pages > Source: **GitHub Actions**. The site appears at
-`https://ascenso-it.github.io/` after the first workflow run. (GitHub Pages on a free organisation needs a public repository.)
+In the repository: Settings > Pages > Build and deployment > Source must be **GitHub Actions**. With "Deploy from a
+branch", GitHub runs Jekyll on the source files and fails on the `.astro` pages. A `.nojekyll` file does not fix that:
+it would publish the source instead of the built site. (GitHub Pages on a free organisation needs a public repository.)
 
 A public repository also makes the draft AI concept images in `src/assets/products/` public, even though the draft
 site itself asks search engines to stay away. To keep the review private, keep the repository private and deploy the
 review site with the Cloudflare workflow instead (see [docs/hosting.md](docs/hosting.md)), or leave the `.draft` images
-out of the first commit.
+out of the repository.
 
 ## What has been tested
 
@@ -282,8 +272,9 @@ Last full local pass: 25 Dec 2026, on a fresh copy installed with `npm ci`.
   cleared, no draft banner, notes or draft images, `noindex` only on the order request, print layout and 404, and a
   sitemap of the indexable pages only.
 - **Image script:** `images:generate` was tested against a mock and has run against the live Gemini API.
-- **Not tested yet:** `Code.gs` on Google's real runtime, both deploy workflows on GitHub, the Cloudflare deployment, and
-  `scripts/update-rates.mjs` against the live ECB feed. Treat their first runs as tests and read the logs.
+- **Exchange rates:** `scripts/update-rates.mjs` has run against the live ECB feed (26 Dec 2026).
+- **Not tested yet:** `Code.gs` on Google's real runtime, both deploy workflows on GitHub and the Cloudflare deployment.
+  Treat their first runs as tests and read the logs.
 
 ## Known gaps
 
