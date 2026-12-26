@@ -11,6 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, isDeepStrictEqual } from 'node:util';
 import { MAX_IMAGE, MIMES, validate } from './sheet/validate.mjs';
 import { json, pricing, productYaml, shipping, variantsCsv } from './sheet/render.mjs';
+import {
+  LOCALES, flatten, guideCsv, inOrderOf, materialsData, siteData, siteJson, testimonialsData, translationData, uiData, validateSections,
+} from './sheet/sections.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -42,7 +45,11 @@ const currentCodes = (csv = '') =>
   csv.replace(/^\uFEFF/, '').split(/\r?\n/).slice(1).filter((l) => l.trim()).map((l) => l.split(';')[1]?.trim().replace(/^"|"$/g, '')).filter(Boolean);
 const csvRows = (csv = '') => new Map(csv.split(/\r?\n/).slice(1).filter((l) => l.trim()).map((l) => [currentCodes(`\n${l}`)[0], l]));
 
-function guardShrink(x, slugs, codes) {
+// first column of the guide csv; fluid names never contain ";"
+const currentFluids = (csv = '') => csv.split(/\r?\n/).slice(1).map((l) => l.split(';')[0].trim()).filter(Boolean);
+const filled = (texts) => Object.entries(texts).filter(([, v]) => v !== '' && v !== null).map(([k]) => k);
+
+function guardShrink(x, { slugs, codes, italian, fluids }) {
   const gone = (now, next, what) => {
     const keep = new Set(next);
     const removed = now.filter((v) => !keep.has(v));
@@ -51,6 +58,8 @@ function guardShrink(x, slugs, codes) {
   };
   gone(slugs, x.products.map((p) => p.slug), 'products');
   gone(codes, x.variants.map((v) => v.code), 'codes');
+  if (x.ui?.it) gone(filled(italian), filled(x.ui.it), 'Italian interface texts');
+  if (x.guide) gone(fluids, x.guide.map((r) => r.fluid.trim()), 'fluids in the elastomer guide');
 }
 
 const looksLike = {
@@ -79,6 +88,7 @@ async function fetchImage(endpoint, im) {
 }
 
 // one file per product and kind: a real picture wins over a draft, like in src/lib/images.ts
+// with "imagesManaged" the sheet names every product picture, so the others go
 async function planImages(x, root, endpoint, dryRun) {
   const dir = join(root, 'src/assets/products');
   const local = existsSync(dir) ? readdirSync(dir) : [];
@@ -98,7 +108,11 @@ async function planImages(x, root, endpoint, dryRun) {
     const other = new RegExp(`^${im.slug}\\.${im.kind}(\\.draft)?\\.(jpe?g|png|webp|avif)$`);
     for (const f of local) if (f !== name && other.test(f)) removes.push(join(dir, f));
   }
-  return { writes, removes };
+  const unlisted = !x.imagesManaged ? [] : local.filter((f) => {
+    const m = f.match(/^([a-z0-9-]+\.(photo|illustration))(\.draft)?\.(jpe?g|png|webp|avif)$/);
+    return m && !wanted.has(m[1]);
+  }).map((f) => join(dir, f));
+  return { writes, removes, unlisted };
 }
 
 async function pull(opt) {
@@ -119,14 +133,19 @@ async function pull(opt) {
     return console.log('sheet: not set up yet (no data in the answer), keeping the committed files');
   }
 
+  const uiFile = (l) => at(`src/i18n/ui/${l}.json`);
+  const italian = flatten(readJson(uiFile('it')) ?? {});
   const errors = validate(x);
+  if (x.version === 1) errors.push(...validateSections(x, Object.keys(italian)));
   if (errors.length) throw new SheetError(`${errors.length} problem(s) to fix in the sheet:\n  - ${errors.join('\n  - ')}`);
 
   const productDir = at('src/content/products');
   const slugs = existsSync(productDir) ? readdirSync(productDir).filter((f) => f.endsWith('.yaml')).map((f) => f.slice(0, -5)).sort() : [];
   const csvFile = at('src/data/variants.csv');
   const oldCsv = read(csvFile);
-  if (!opt['allow-shrink']) guardShrink(x, slugs, currentCodes(oldCsv));
+  const guideFile = at('src/data/elastomer-guide.csv');
+  const oldGuide = read(guideFile);
+  if (!opt['allow-shrink']) guardShrink(x, { slugs, codes: currentCodes(oldCsv), italian, fluids: currentFluids(oldGuide) });
 
   // plan every change before writing any of them
   const writes = [];
@@ -165,23 +184,45 @@ async function pull(opt) {
   }
 
   // json files are only rewritten when their meaning changes, so hand formatting survives
-  const jsonFile = (path, label, make) => {
+  const jsonFile = (path, label, make, format = json) => {
     const file = at(path);
     const old = readJson(file);
     const data = make(old);
     if (isDeepStrictEqual(old, data)) return;
     summary.push(`${label} updated`);
-    writes.push({ file, data: json(data) });
+    writes.push({ file, data: format(data) });
   };
   jsonFile('src/data/pricing.json', 'prices and discounts', () => pricing(x));
   jsonFile('src/data/shipping.json', 'shipping', (old) => shipping(x, old));
 
+  // the optional sections: each only when the export has it
+  const indented = (n, end = '\n') => (data) => JSON.stringify(data, null, n) + end;
+  if (x.site) jsonFile('src/data/site.json', 'company details', (old) => siteData(x.site, old), siteJson);
+  const textFiles = (dir, label, sets, make) => {
+    for (const l of LOCALES.filter((l) => sets?.[l])) {
+      jsonFile(`src/i18n/${dir}/${l}.json`, `${label} (${l})`, (old) => inOrderOf(old, make(sets[l], l)), indented(2));
+    }
+  };
+  textFiles('ui', 'interface texts', x.ui, uiData);
+  textFiles('catalog', 'product translations', x.translations?.catalog, translationData);
+  textFiles('guide', 'fluid name translations', x.translations?.guide, translationData);
+  if (x.guide) {
+    const data = guideCsv(x.guide);
+    if (data !== oldGuide) {
+      summary.push('elastomer guide updated');
+      writes.push({ file: guideFile, data });
+    }
+  }
+  if (x.materials) jsonFile('src/data/materials.json', 'materials', () => materialsData(x.materials), indented(1, ''));
+  if (x.testimonials) jsonFile('src/data/testimonials.json', 'testimonials', () => testimonialsData(x.testimonials), indented(2));
+
   if (!opt['no-images']) {
     const img = await planImages(x, root, endpoint, opt['dry-run']);
     writes.push(...img.writes);
-    removes.push(...img.removes);
+    removes.push(...img.removes, ...img.unlisted);
     if (img.writes.length) summary.push(`images: ${img.writes.length} ${opt['dry-run'] ? 'to download' : 'saved'}`);
     if (img.removes.length) summary.push(`images: ${img.removes.length} replaced file(s) removed`);
+    if (img.unlisted.length) summary.push(`images: ${img.unlisted.length} file(s) no longer in the sheet removed`);
   }
 
   if (!summary.length) return console.log('sheet: nothing changed');

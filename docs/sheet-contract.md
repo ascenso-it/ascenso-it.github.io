@@ -71,3 +71,45 @@ cents. No matching row, or no base price: the base price. A product opts out of 
 - `src/data/shipping.json`: today's structure (`zones.<zone>.<service> = { days: [min, max], steps: [[upToKg, priceEur]] }`), keeping `about`/`source`/`checked`.
 - `src/content/products/<slug>.yaml`: today's fields.
 - `src/assets/products/<slug>.<photo|illustration>[.draft].<ext>`: images listed in `images`.
+
+## Second part: the rest of the site (all sections optional)
+
+Version stays 1. Each section below may be missing from an export (an older script) or from a seed: the pull then leaves
+the matching files alone. `seed.json` carries all of them.
+
+```jsonc
+{
+  "site": {                      // company details -> same keys of src/data/site.json (other keys of that file are kept)
+    "name": "…", "shortName": "…", "legalName": "…", "founded": 1944, "street": "…", "zip": "", "city": "…",
+    "country": "IT", "phone": "…", "phoneIntl": "…", "fax": "…", "email": "…", "website": "…", "vat": "…", "rea": "…",
+    "imagesDefault": "photo",    // -> images.default: "photo" | "illustration"
+    "currencies": ["EUR", "GBP"] // -> currency.available, EUR always first; a default that is no longer offered falls back to EUR
+  },
+  "ui": {                        // interface and page text -> src/i18n/ui/<locale>.json; flat keys, dots = nesting
+    "it": { "nav.products": "Prodotti", "terms.p1": "…" }, "en": { }, "fr": { }, "de": { }, "es": { }, "ko": { }
+  },
+  "translations": {              // keyed by the Italian text -> src/i18n/catalog/<locale>.json and src/i18n/guide/<locale>.json
+    "catalog": { "en": { "Tubo Lattice": "Latex tubing" }, "fr": { }, "de": { }, "es": { }, "ko": { } },
+    "guide":   { "en": { "Acetaldeide": "Acetaldehyde" }, "fr": { }, "de": { }, "es": { }, "ko": { } }
+  },
+  "guide": [                     // -> src/data/elastomer-guide.csv, same columns
+    { "fluid": "Acetaldeide", "anas": "C", "neoprene": "C-X", "grey": "A", "silikone": "A-B", "viton": "X" }
+  ],
+  "materials": {                 // -> src/data/materials.json, same structure
+    "materials": ["…"], "mechanical": [ { "label": "…", "values": ["…"], "translate": true } ], "resistance": [ ]
+  },
+  "testimonials": [              // -> src/data/testimonials.json
+    { "quote": { "it": "…", "en": "…" }, "author": "…", "role": { "it": "…" } }
+  ],
+  "imagesManaged": true          // true once the sheet names pictures: a product picture (slug + kind) that the export
+                                 // does not list is then removed from the build
+}
+```
+
+Rules for text:
+
+- A `ui` text keeps the `{placeholders}` of its Italian text; an export that loses one is refused.
+- Brand names stay as written in Italian: ANAS/107®, Silikone HW/55®, Viton®, Haurio, Guko, Sil-Food.
+- An empty translation is left out of the file, so the site falls back to English, then Italian.
+- `ui.it` must contain every key the site has today (a missing key would show the key name on the page): the pull
+  refuses an export whose Italian text lacks keys that `src/i18n/ui/it.json` has.

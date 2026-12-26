@@ -31,10 +31,12 @@ jobs:
           cache: npm
       # Catalogue data from the Google Sheet. Needs no installed packages; does nothing until the sheet is set up
       # and fails the run when the sheet has an error.
+      # Nothing is committed here: deploy-pages.yml is the one writer of the sheet's data to the repository.
       - run: node scripts/sheet-pull.mjs
       # The print step uses the fonts installed on this machine: Korean needs a Hangul font.
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
       - run: npm ci
+      # after the pull, so that a currency added in the sheet is fetched in the same run
       - run: node scripts/update-rates.mjs || echo "rates not refreshed"
       - run: npm run build
       - name: Publish ./dist

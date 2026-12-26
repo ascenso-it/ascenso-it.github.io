@@ -3,8 +3,9 @@
  *
  *  1. order requests and contact messages: the site's forms post JSON here; each one is written to the
  *     sheet, emailed to the office and confirmed to the customer (docs/order-backend.md);
- *  2. data for the site: products, prices, discounts, shipping, stock (docs/sheet-contract.md);
- *  3. tools for the office: the "Ascenso" menu, the panel (computer and phone), data check, publish, stock, restock alert.
+ *  2. data for the site: products, prices, discounts, shipping, stock, texts, company details (docs/sheet-contract.md);
+ *  3. tools for the office: the "Ascenso" menu, the panel (computer and phone), data check, automatic translation,
+ *     publish (by hand or every morning), stock, restock alert.
  *
  * After pasting a new version: run configura() once, then Deploy > Manage deployments > New version, for each deployment.
  *
@@ -469,6 +470,100 @@ const TABS = {
   },
 };
 
+// the site's other languages, in the order they are translated: english first, because the others fall back to it
+const LANGS = { en: 'Inglese', fr: 'Francese', de: 'Tedesco', es: 'Spagnolo', ko: 'Coreano' };
+const TEXT_KINDS = { catalog: 'Catalogo', guide: 'Guida elastomeri', testimonial: 'Testimonianza' };
+const TEXT_STATE = { auto: 'Automatica', checked: 'Rivista', unused: 'Non usata' };
+const MATERIAL_SECTIONS = { names: 'Nomi dei materiali', mechanical: 'Meccaniche', resistance: 'Resistenze' };
+const MATERIAL_COLUMNS = 8;
+const PICTURE_KINDS = { photo: 'Foto', illustration: 'Disegno' };
+// where a text appears, by the first part of its key; the tab follows this order
+const PAGES = {
+  home: 'Pagina iniziale', catalog: 'Pagina Catalogo', family: 'Nomi delle famiglie', product: 'Pagina di un prodotto', dims: 'Nomi delle misure', pic: 'Immagini dei prodotti', stock: 'Disponibilità di magazzino',
+  order: 'Modulo d’ordine', ship: 'Stima della spedizione', company: 'Pagina Azienda', dealers: 'Pagina Rivenditori', guide: 'Pagina Guida elastomeri', contact: 'Pagina Contatti', contactForm: 'Modulo di contatto',
+  terms: 'Condizioni di vendita', privacy: 'Privacy e cookie', nav: 'Menu in alto', settings: 'Lingua, unità e valuta', footer: 'Fondo pagina', pdf: 'Catalogo PDF', meta: 'Titolo e descrizione per i motori di ricerca',
+  draft: 'Avvisi della versione di prova', notFound: 'Pagina non trovata',
+};
+
+function langColumns_(width, note) {
+  return Object.keys(LANGS).map(function (l) { return { key: l, header: LANGS[l], type: 'text', width: width, note: note }; });
+}
+
+// Tabs of the rest of the site. Each one is optional: without it, or while it is empty, the export leaves its section
+// out and the site keeps what it has. `id` = written by the script but part of the data.
+const SITE_TABS = {
+  texts: {
+    name: 'Testi', color: '#0e7490', frozen: 0,
+    columns: [
+      { key: 'key', header: 'Chiave', type: 'text', auto: true, id: true, width: 150, note: 'Nome interno del testo. Non cambiarlo e non cancellare la riga: il sito cerca il testo con questo nome.' },
+      { key: 'where', header: 'Dove compare', type: 'text', auto: true, width: 170, note: 'Scritto dal programma: la pagina o la parte del sito in cui si trova il testo.' },
+      { key: 'it', header: 'Italiano', type: 'text', width: 380, note: 'Il testo da modificare. Le parole tra parentesi graffe, per esempio {year}, le riempie il sito: lasciarle come sono. Dopo una modifica le altre lingue si traducono da sole.' },
+    ].concat(langColumns_(280, 'Se è vuota, la riempie il traduttore automatico. Si può correggere a mano: resta così finché non cambia l’italiano. Le parole tra parentesi graffe restano uguali.'), [
+      { key: 'pending', header: 'Da aggiornare', type: 'text', auto: true, width: 120, note: 'Scritto dal programma: lingue che non corrispondono più all’italiano e saranno tradotte di nuovo. Se le traduzioni vanno bene così come sono, svuotare questa cella.' },
+      { key: 'source', header: 'Italiano tradotto', type: 'text', auto: true, width: 200, note: 'Scritto dal programma: il testo italiano da cui sono state fatte le traduzioni.' },
+    ]),
+  },
+  translations: {
+    name: 'Traduzioni', color: '#0e7490', frozen: 0,
+    columns: [
+      { key: 'it', header: 'Testo italiano', type: 'text', auto: true, id: true, width: 320, note: 'Scritto dal programma: arriva da Prodotti, Codici, Materiali, Guida elastomeri e Testimonianze. Per cambiarlo andare in quelle schede.' },
+      { key: 'kind', header: 'Tipo', type: 'kind', auto: true, id: true, width: 130, note: 'Scritto dal programma: catalogo, guida elastomeri o testimonianza.' },
+    ].concat(langColumns_(260, 'Se è vuota, la riempie il traduttore automatico. Una cella piena non viene mai cambiata dal programma.'), [
+      { key: 'state', header: 'Stato', type: 'text', options: values_(TEXT_STATE), width: 120, note: 'Automatica = da controllare. Rivista = controllata da una persona (si mette da sola quando si corregge una traduzione). Non usata = il testo italiano non è più sul sito.' },
+    ]),
+  },
+  guide: {
+    name: 'Guida elastomeri', color: '#a16207', frozen: 1,
+    columns: [{ key: 'fluid', header: 'Fluido', type: 'text', width: 320, note: 'Nome del fluido in italiano, una volta sola. Le traduzioni sono nella scheda Traduzioni.' }]
+      .concat([['anas', 'ANAS'], ['neoprene', 'Neoprene'], ['grey', 'Grey'], ['silikone', 'Silikone'], ['viton', 'Viton']].map(function (c) {
+        return { key: c[0], header: c[1], type: 'text', rating: true, width: 100, note: 'Resistenza: A eccellente, B buona, C appena sufficiente, X inadeguata, oppure due lettere con il trattino (A-B). Un trattino da solo = dato non disponibile.' };
+      })),
+  },
+  materials: {
+    name: 'Materiali', color: '#a16207', frozen: 2,
+    columns: [
+      { key: 'section', header: 'Tabella', type: 'section', options: values_(MATERIAL_SECTIONS), width: 150, note: 'La riga "Nomi dei materiali" contiene i titoli delle colonne. Le altre righe formano le due tabelle della guida: Meccaniche e Resistenze.' },
+      { key: 'label', header: 'Proprietà', type: 'text', width: 320, note: 'Nome della proprietà in italiano.' },
+    ].concat(Array.from({ length: MATERIAL_COLUMNS }, function (_, i) {
+      return { key: 'm' + (i + 1), header: 'Materiale ' + (i + 1), type: 'text', material: i + 1, width: 120, note: 'Valore per il materiale scritto nella riga "Nomi dei materiali". Nelle resistenze: O ottima, B buona, S sufficiente, I insufficiente, anche con la temperatura davanti (180:O).' };
+    }), [{ key: 'translate', header: 'Valori da tradurre', type: 'yesno', width: 120, note: 'Solo per la tabella Meccaniche. Sì = i valori sono parole (Nero, Trasparente) e vanno tradotti. No = sono numeri.' }]),
+  },
+  testimonials: {
+    name: 'Testimonianze', color: '#a16207', frozen: 0,
+    columns: [
+      { key: 'quote', header: 'Frase del cliente', type: 'text', width: 460, note: 'Parole vere di un cliente che ha dato il consenso, in italiano e senza virgolette. Le traduzioni sono nella scheda Traduzioni. Senza righe il sito non mostra questa parte.' },
+      { key: 'author', header: 'Autore', type: 'text', width: 220, note: 'Nome della persona o dell’azienda, come può comparire sul sito.' },
+      { key: 'role', header: 'Ruolo', type: 'text', width: 260, note: 'Facoltativo: ruolo o azienda, in italiano.' },
+    ],
+  },
+};
+
+const COMPANY_TAB = 'Azienda';
+// no starting values: company facts only come from the site's own data
+const COMPANY = [
+  { key: 'name', label: 'Nome', type: 'text', needed: true, note: 'Nome dell’azienda come appare sul sito.' },
+  { key: 'shortName', label: 'Nome breve', type: 'text', needed: true, note: 'Usato dove c’è poco spazio.' },
+  { key: 'legalName', label: 'Ragione sociale', type: 'text', needed: true, note: 'Nome completo registrato, usato nelle pagine legali.' },
+  { key: 'founded', label: 'Anno di fondazione', type: 'num', needed: true, note: 'Quattro cifre. Il sito calcola da qui gli anni di attività.' },
+  { key: 'street', label: 'Indirizzo', type: 'text', needed: true, note: 'Via e numero.' },
+  { key: 'zip', label: 'CAP', type: 'text', note: 'Codice postale. Può restare vuoto.' },
+  { key: 'city', label: 'Città', type: 'text', needed: true, note: 'Città della sede.' },
+  { key: 'country', label: 'Paese', type: 'text', needed: true, note: 'Sigla di due lettere maiuscole: IT.' },
+  { key: 'phone', label: 'Telefono', type: 'text', needed: true, note: 'Numero come si scrive in Italia.' },
+  { key: 'phoneIntl', label: 'Telefono con prefisso', type: 'text', needed: true, note: 'Lo stesso numero con il prefisso internazionale davanti (+39).' },
+  { key: 'fax', label: 'Fax', type: 'text', note: 'Può restare vuoto.' },
+  { key: 'email', label: 'Email', type: 'text', needed: true, note: 'Indirizzo mostrato sul sito. L’indirizzo a cui arrivano le richieste d’ordine è un’altra impostazione: per cambiarlo avvisare chi segue il sito.' },
+  { key: 'website', label: 'Sito', type: 'text', note: 'Indirizzo del sito senza https://.' },
+  { key: 'vat', label: 'Partita IVA', type: 'text', needed: true, note: 'Solo le cifre.' },
+  { key: 'rea', label: 'Numero REA', type: 'text', note: 'Può restare vuoto.' },
+  { key: 'imagesDefault', label: 'Immagine mostrata per prima', type: 'picture', options: values_(PICTURE_KINDS), needed: true, note: 'Quando un prodotto ha sia la foto sia il disegno: quale si vede per prima, anche nel catalogo PDF.' },
+  { key: 'currencies', label: 'Valute del sito', type: 'text', needed: true, note: 'Sigle di tre lettere separate da virgole, per esempio EUR, GBP, USD. EUR deve esserci sempre. I cambi sono nella scheda Cambi.' },
+];
+
+const RATES_TAB = 'Cambi';
+const RATES_HEADERS = ['Valuta', 'Cambio BCE', 'Cambio con maggiorazione', 'Data del cambio', 'Informazioni'];
+const RATES_FEED = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
+
 const MOVE_TAB = 'Movimenti';
 const MOVE_HEADERS = ['Data', 'Codice', 'Variazione', 'Nuova giacenza', 'Motivo', 'Richiesta'];
 const HOME_TAB = 'Inizio';
@@ -486,8 +581,10 @@ const SETTINGS = [
   { key: 'defaultItemGrams', label: 'Peso articolo predefinito (g)', type: 'num', start: 100, note: 'Usato per i codici senza peso.' },
   { key: 'maxKg', label: 'Peso massimo (kg)', type: 'num', start: 30, note: 'Oltre questo peso il sito non stima: il costo si dà su richiesta.' },
   { key: 'imagesFolder', label: 'Cartella immagini', type: 'text', start: '', note: 'Link della cartella di Google Drive con foto e disegni dei prodotti.' },
+  { key: 'imagesFromSheet', label: 'Immagini solo dal foglio', type: 'yesno', start: false, note: 'Sì = il sito mostra SOLO le immagini scritte nelle colonne Foto e Disegno della scheda Prodotti: un prodotto con la cella vuota resta senza immagine. No = le immagini scritte qui sostituiscono quelle del sito, le altre restano. Diventa Sì da solo quando "Copia le immagini del sito in Drive" finisce senza errori.' },
   { key: 'safetyDays', label: 'Margine di sicurezza (giorni)', type: 'num', start: 7, note: 'L’avviso di riordino arriva con questo anticipo in più rispetto ai giorni di riordino.' },
   { key: 'siteUrl', label: 'Indirizzo del sito', type: 'text', start: 'https://ascenso-it.github.io', note: 'Da qui "Importa i dati dal sito" legge i dati.' },
+  { key: 'autoPublish', label: 'Pubblicazione automatica', type: 'yesno', start: false, note: 'Sì = ogni mattina, se nelle schede è cambiato qualcosa e i dati sono a posto, il sito si pubblica da solo. Se c’è qualcosa da correggere arriva un’email. No = si pubblica solo con il pulsante. Un’immagine sostituita in Drive con lo stesso nome non conta come modifica.' },
 ];
 
 const COUNTRY_NAMES = {
@@ -506,8 +603,10 @@ const INSTRUCTIONS = [
   'Il programma non scrive al cliente quando un ordine viene confermato o annullato: rispondere all’email della richiesta.',
   'Ogni mattina il programma controlla le scorte e, se serve, manda un’email con i codici da riordinare.',
   'In caso di errore: menu File > Cronologia delle versioni riporta il foglio a com’era prima.',
+  'Per cambiare le frasi del sito: scheda Testi, colonna Italiano. Per indirizzo, telefono e valute: scheda Azienda. Per la guida: schede Guida elastomeri e Materiali.',
+  'Le altre lingue si traducono da sole prima di ogni pubblicazione, o subito con "Traduci i testi nuovi". Le traduzioni si correggono nelle schede Testi e Traduzioni. Dopo una modifica a condizioni di vendita o privacy conviene far rileggere le traduzioni.',
 ];
-const HOME_ROWS = { published: 'Ultima pubblicazione', low: 'Codici da riordinare', requests: 'Richieste da confermare', checked: 'Ultimo controllo scorte' };
+const HOME_ROWS = { published: 'Ultima pubblicazione', changes: 'Modifiche da pubblicare', waiting: 'Testi da tradurre', low: 'Codici da riordinare', requests: 'Richieste da confermare', checked: 'Ultimo controllo scorte' };
 
 // ==== Reading and writing the tabs ==============================================================
 
@@ -545,6 +644,9 @@ function fromCell_(type, value) {
     case 'slugs': return String(value).split(/[\s,;]+/).filter(String);
     case 'family': return keyOf_(FAMILIES, value);
     case 'service': return keyOf_(SPEEDS, value);
+    case 'kind': return keyOf_(TEXT_KINDS, value);
+    case 'section': return keyOf_(MATERIAL_SECTIONS, value);
+    case 'picture': return keyOf_(PICTURE_KINDS, value);
     case 'scope': return keyOf_({ '*': ALL_PRODUCTS }, value);
     default: return String(value).replace(/^'/, '').trim();
   }
@@ -558,6 +660,9 @@ function toCell_(type, value) {
     case 'list': case 'slugs': return value.map(function (s) { return String(s).replace(/\s*\n\s*/g, ' '); }).join('\n');
     case 'family': return FAMILIES[value] || value;
     case 'service': return SPEEDS[value] || value;
+    case 'kind': return TEXT_KINDS[value] || value;
+    case 'section': return MATERIAL_SECTIONS[value] || value;
+    case 'picture': return PICTURE_KINDS[value] || value;
     case 'scope': return value === '*' ? ALL_PRODUCTS : value;
     // these columns are plain text already: only a formula still needs disarming
     default: return /^=/.test(String(value)) ? "'" + value : String(value);
@@ -587,7 +692,7 @@ function readTab_(book, tab) {
       const raw = cols[c.header] ? cells[cols[c.header] - 1] : '';
       item.raw[c.key] = raw;
       item[c.key] = fromCell_(c.type, raw);
-      if (!c.auto && String(raw).trim() !== '') filled = true;
+      if ((!c.auto || c.id) && String(raw).trim() !== '') filled = true;
     });
     if (filled) rows.push(item);
   });
@@ -622,6 +727,28 @@ function replaceRows_(book, tab, records, idKey) {
   sheet.getRange(2, 1, grid.length, width).setValues(grid);
 }
 
+/** Adds rows below the others; with `rank` (row cells => number) the whole tab is sorted by it, equal ranks keep their order. */
+function addRows_(book, tab, records, rank) {
+  if (!records.length) return;
+  const sheet = sheet_(book, tab.name, headers_(tab));
+  const cols = columns_(sheet), width = sheet.getLastColumn(), count = Math.max(0, sheet.getLastRow() - 1);
+  let first = count + 2;
+  let grid = records.map(function (record) {
+    const line = new Array(width).fill('');
+    tab.columns.forEach(function (c) { if (c.key in record) line[cols[c.header] - 1] = toCell_(c.type, record[c.key]); });
+    return line;
+  });
+  if (rank && count) {
+    const old = sheet.getRange(2, 1, count, width).getValues().map(function (cells) { return cells.map(function (v) { return typeof v === 'string' && /^=/.test(v) ? "'" + v : v; }); });
+    grid = old.concat(grid).map(function (cells, i) { return { cells: cells, i: i, rank: rank(cells, cols) }; })
+      .sort(function (a, b) { return a.rank - b.rank || a.i - b.i; }).map(function (x) { return x.cells; });
+    first = 2;
+  }
+  ensureRows_(sheet, first + grid.length - 1);
+  setFormats_(sheet, tab);
+  sheet.getRange(first, 1, grid.length, width).setValues(grid);
+}
+
 function setFormats_(sheet, tab) {
   const cols = columns_(sheet);
   tab.columns.forEach(function (c) {
@@ -643,9 +770,14 @@ function settings_(book) {
 }
 
 function settingCells_(book) {
+  return keyCells_(book, SETTINGS_TAB, SETTINGS);
+}
+
+/** The "Valore" cells of a tab with one item per row, by key: { row, value }. */
+function keyCells_(book, name, items) {
   const out = {};
-  records_(book.getSheetByName(SETTINGS_TAB)).forEach(function (r) {
-    const setting = SETTINGS.filter(function (s) { return s.label === String(r.Voce).trim(); })[0];
+  records_(book.getSheetByName(name)).forEach(function (r) {
+    const setting = items.filter(function (s) { return s.label === String(r.Voce).trim(); })[0];
     if (setting && !out[setting.key] && 'Valore' in r) out[setting.key] = { row: r.row, value: r.Valore };
   });
   return out;
@@ -669,16 +801,36 @@ function stockJson_() {
   return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON);
 }
 
-function exportData_(book) {
+/** Every tab of the catalogue and of the rest of the site, read once; a tab that does not exist is null. */
+function readAll_(book) {
   const data = {};
-  const ready = Object.keys(TABS).every(function (k) { data[k] = readTab_(book, TABS[k]); return data[k]; }) && book.getSheetByName(SETTINGS_TAB);
-  if (!ready || !data.variants.rows.length) return { ok: false, error: 'not_configured' };
+  Object.keys(TABS).forEach(function (k) { data[k] = readTab_(book, TABS[k]); });
+  Object.keys(SITE_TABS).forEach(function (k) { data[k] = readTab_(book, SITE_TABS[k]); });
+  return data;
+}
+
+function exportData_(book) {
+  const data = readAll_(book);
+  const out = exportCells_(book, data);
+  if (!out) return { ok: false, error: 'not_configured' };
+  const found = findImages_(data.products.rows, settings_(book).imagesFolder);
+  CacheService.getScriptCache().put('images', JSON.stringify(found.images.map(function (i) { return i.id; })), 600);
+  out.images = found.images;
+  // the build then removes every picture not listed. Only when the office has said so (the setting turns on once all
+  // the site's pictures are in Drive): otherwise naming a first picture would take all the others off the site.
+  // One that cannot be opened today must not look like one taken away either.
+  out.imagesManaged = settings_(book).imagesFromSheet === true && found.images.length > 0 && !found.problems.length;
+  return out;
+}
+
+/** The export without the pictures, or null before the tabs are filled. */
+function exportCells_(book, data) {
+  const ready = Object.keys(TABS).every(function (k) { return data[k]; }) && book.getSheetByName(SETTINGS_TAB);
+  if (!ready || !data.variants.rows.length) return null;
   const s = settings_(book);
-  const images = findImages_(data.products.rows, s.imagesFolder).images;
-  CacheService.getScriptCache().put('images', JSON.stringify(images.map(function (i) { return i.id; })), 600);
   const productOf = {};
   data.variants.rows.forEach(function (v) { productOf[v.code] = v.product; });
-  return {
+  return Object.assign({
     ok: true, version: 1, at: new Date().toISOString(),
     settings: {
       testData: s.testData, minimumEur: s.minimumEur, fxMarkupPct: s.fxMarkupPct, shippingEnabled: s.shippingEnabled, shippingTest: s.shippingTest,
@@ -710,8 +862,101 @@ function exportData_(book) {
         return { zone: r.zone, service: r.service, daysMin: numOrNull_(r.daysMin), daysMax: numOrNull_(r.daysMax), upToKg: numOrNull_(r.upToKg), priceEur: numOrNull_(r.priceEur) };
       }),
     },
-    images: images,
-  };
+  }, siteSections_(book, data));
+}
+
+/** The optional sections of the contract; a tab that is missing or empty gives none. */
+function siteSections_(book, data) {
+  const out = {}, langs = Object.keys(LANGS);
+  const rows = function (k) { return data[k] ? data[k].rows : []; };
+  const site = company_(book);
+  if (site) out.site = site;
+
+  if (rows('texts').length) {
+    out.ui = { it: {} };
+    langs.forEach(function (l) { out.ui[l] = {}; });
+    rows('texts').forEach(function (r) {
+      if (!r.key) return;
+      out.ui.it[r.key] = r.it; // also when empty: the site needs every key
+      langs.forEach(function (l) { if (r[l] && !outdated_(r, l)) out.ui[l][r.key] = r[l]; });
+    });
+  }
+
+  ['catalog', 'guide'].forEach(function (kind) {
+    const list = rows('translations').filter(function (r) { return r.kind === kind && r.it; });
+    if (!list.length) return;
+    out.translations = out.translations || {};
+    const texts = out.translations[kind] = {};
+    langs.forEach(function (l) {
+      texts[l] = {};
+      list.forEach(function (r) { if (r[l]) texts[l][r.it] = r[l]; });
+    });
+  });
+
+  if (rows('guide').length) {
+    out.guide = rows('guide').map(function (r) {
+      const line = {};
+      SITE_TABS.guide.columns.forEach(function (c) { line[c.key] = r[c.key]; });
+      return line;
+    });
+  }
+
+  if (rows('materials').length) {
+    const names = materialNames_(rows('materials'));
+    const table = function (section) {
+      return rows('materials').filter(function (r) { return r.section === section; }).map(function (r) {
+        const line = { label: r.label, values: names.map(function (_, i) { return r['m' + (i + 1)]; }) };
+        if (section === 'mechanical') line.translate = r.translate === true;
+        return line;
+      });
+    };
+    out.materials = { materials: names, mechanical: table('mechanical'), resistance: table('resistance') };
+  }
+
+  // no quotes at all is a real answer, once the tab has been in use
+  if (rows('testimonials').length || (data.testimonials && wasImported_('testimonials'))) {
+    const other = {};
+    rows('translations').forEach(function (r) { if (r.kind === 'testimonial') other[r.it] = r; });
+    const texts = function (it) {
+      const text = { it: it };
+      langs.forEach(function (l) { if (other[it] && other[it][l]) text[l] = other[it][l]; });
+      return text;
+    };
+    out.testimonials = rows('testimonials').map(function (r) {
+      const item = { quote: texts(r.quote), author: r.author };
+      if (r.role) item.role = texts(r.role);
+      return item;
+    });
+  }
+  return out;
+}
+
+/** Material names, up to the last one filled in. */
+function materialNames_(rows) {
+  const row = rows.filter(function (r) { return r.section === 'names'; })[0];
+  const names = Array.from({ length: MATERIAL_COLUMNS }, function (_, i) { return row ? row['m' + (i + 1)] : ''; });
+  while (names.length && !names[names.length - 1]) names.pop();
+  return names;
+}
+
+/** Company details in the shape of the contract, or null while the tab is missing or empty. */
+function company_(book) {
+  const cells = keyCells_(book, COMPANY_TAB, COMPANY), out = {};
+  let filled = false;
+  COMPANY.forEach(function (c) {
+    if (!cells[c.key]) return;
+    const value = fromCell_(c.type, cells[c.key].value);
+    if (value !== '' && value !== null) filled = true;
+    if (c.key === 'currencies') { if (value) out.currencies = currencyList_(value); }
+    else if (c.type === 'text' || (value !== null && value !== '' && value === value)) out[c.key] = value;
+  });
+  return filled ? out : null;
+}
+
+/** "EUR, GBP" as a list, euro first. */
+function currencyList_(value) {
+  const list = String(value || '').split(/[\s,;]+/).filter(String);
+  return list.indexOf('EUR') > 0 ? ['EUR'].concat(list.filter(function (c) { return c !== 'EUR'; })) : list;
 }
 
 /** Finds the files named in "Foto" and "Disegno": a Drive link, or a file name in the images folder. */
@@ -776,6 +1021,62 @@ function imageData_(book, id) {
   return { ok: true, name: file.getName(), mime: file.getMimeType(), size: file.getSize(), base64: Utilities.base64Encode(file.getBlob().getBytes()) };
 }
 
+// ==== What the script remembers (script properties: the office does not see them) =================
+
+function setProperty_(name, value) {
+  PropertiesService.getScriptProperties().setProperty(name, value);
+}
+
+function wasImported_(section) {
+  return property_('IMPORTED').split(',').indexOf(section) >= 0;
+}
+
+function markImported_(section) {
+  if (!wasImported_(section)) setProperty_('IMPORTED', property_('IMPORTED').split(',').concat([section]).filter(String).join(','));
+}
+
+const KEYS_PER_PROPERTY = 8000; // characters: a property holds 9 KB
+
+/** Keys the site's texts had at the last import; "=" after a key marks a text that is empty in Italian there too. */
+function saveTextKeys_(it) {
+  const all = Object.keys(it).map(function (k) { return k + (it[k] ? '' : '='); }).join(',');
+  const parts = Math.ceil(all.length / KEYS_PER_PROPERTY);
+  for (let i = 0; i < parts; i++) setProperty_('TEXT_KEYS_' + i, all.slice(i * KEYS_PER_PROPERTY, (i + 1) * KEYS_PER_PROPERTY));
+  setProperty_('TEXT_KEYS', String(parts));
+}
+
+/** { key: true when its Italian text may be empty } */
+function textKeys_() {
+  let all = '';
+  for (let i = 0; i < Number(property_('TEXT_KEYS') || 0); i++) all += property_('TEXT_KEYS_' + i);
+  const out = {};
+  all.split(',').filter(String).forEach(function (k) { out[k.replace(/=$/, '')] = /=$/.test(k); });
+  return out;
+}
+
+/**
+ * Short code of everything a publication would take from the sheet. Comparing it with the one of the last publication
+ * finds every change, whoever made it: a person, the panel or this script. Stock is left out: it goes live by itself.
+ */
+function fingerprint_(book, data) {
+  const out = exportCells_(book, data);
+  if (!out) return '';
+  delete out.at;
+  const pictures = data.products.rows.map(function (p) { return [p.slug, p.photo, p.illustration]; });
+  const text = JSON.stringify([out, pictures, settings_(book).imagesFolder]);
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8));
+}
+
+/** Writes in "Inizio" whether something waits to be published or translated, and returns both. */
+function updateProgress_(book) {
+  const data = readAll_(book);
+  const now = fingerprint_(book, data);
+  const out = { changed: now !== '' && now !== property_('PUBLISHED_PRINT'), waiting: waitingTexts_(data) };
+  setHome_(book, HOME_ROWS.changes, out.changed ? 'sì' : 'no');
+  setHome_(book, HOME_ROWS.waiting, out.waiting);
+  return out;
+}
+
 // ==== Setting up the sheet ======================================================================
 
 /** Creates what is missing: tabs, columns, formats, daily check. Never removes or replaces data; run it again after an update. */
@@ -786,7 +1087,10 @@ function configura() {
   const automation = installTriggers_(false);
   updateStockColumns_(book, new Date());
   updateHome_(book);
-  const message = 'Il foglio è pronto. ' + automation;
+  updateProgress_(book);
+  const empty = emptySections_(book);
+  const message = 'Il foglio è pronto. ' + automation + (empty.length ? ' Schede ancora vuote: ' + sectionNames_(empty) +
+    '. Per riempirle: menu Ascenso > Manutenzione > Importa i dati dal sito.' : '');
   toast_(book, message);
   console.log(message);
   return message;
@@ -797,7 +1101,10 @@ const COLORS = { header: '#14171f', headerAuto: '#667085', input: '#ffffff', aut
 function prepareTabs_(book) {
   prepareHome_(book);
   Object.keys(TABS).forEach(function (k) { prepareTab_(book, TABS[k]); });
-  prepareSettings_(book);
+  Object.keys(SITE_TABS).forEach(function (k) { prepareTab_(book, SITE_TABS[k]); });
+  prepareKeyTab_(book, COMPANY_TAB, COMPANY, '#1d4ed8');
+  prepareKeyTab_(book, SETTINGS_TAB, SETTINGS, '#667085');
+  prepareRates_(book);
 
   const requests = sheet_(book, CONFIG.SHEET_REQUESTS, REQUEST_HEADERS);
   const lines = sheet_(book, CONFIG.SHEET_LINES, LINE_HEADERS);
@@ -853,6 +1160,7 @@ function prepareTab_(book, tab) {
     } else if ((c.type === 'num' || c.type === 'money') && !c.signed) {
       body.setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(true).setHelpText('Qui va un numero. Per i decimali usare la virgola.').build());
     } else if (c.type === 'yesno') body.setDataValidation(listRule_(['Sì', 'No']));
+    else if (c.options) body.setDataValidation(listRule_(c.options));
     else if (c.type === 'family') body.setDataValidation(listRule_(values_(FAMILIES)));
     else if (c.type === 'service') body.setDataValidation(listRule_(values_(SPEEDS)));
   });
@@ -865,6 +1173,7 @@ function prepareTab_(book, tab) {
     body_(sheet, cols.Prodotto).setDataValidation(from(TABS.products, 'Identificativo'));
     colorTexts_(sheet, cols['Stato scorte'], [[STOCK_STATUS.out, '#fca5a5'], [STOCK_STATUS.low, '#fdba74'], [STOCK_STATUS.ok, '#bbf7d0']]);
   }
+  if (tab === SITE_TABS.translations) colorTexts_(sheet, cols.Stato, [[TEXT_STATE.auto, '#fde68a'], [TEXT_STATE.checked, '#bbf7d0'], [TEXT_STATE.unused, '#e5e7eb']]);
   if (tab === TABS.countries) body_(sheet, cols.Zona).setDataValidation(from(TABS.rates, 'Zona'));
 }
 
@@ -898,18 +1207,19 @@ function colorTexts_(sheet, col, pairs) {
   })));
 }
 
-function prepareSettings_(book) {
-  const isNew = !book.getSheetByName(SETTINGS_TAB);
-  const sheet = sheet_(book, SETTINGS_TAB, SETTINGS_HEADERS);
+/** A tab with one item per row: name, value, explanation. */
+function prepareKeyTab_(book, name, items, color) {
+  const isNew = !book.getSheetByName(name);
+  const sheet = sheet_(book, name, SETTINGS_HEADERS);
   const cols = columns_(sheet);
   styleHeader_(sheet);
   ['Che cosa si regola.', 'Il valore da usare: si cambia qui.', 'Che cosa succede cambiando il valore.'].forEach(function (note, i) { sheet.getRange(1, cols[SETTINGS_HEADERS[i]]).setNote(note); });
   if (isNew) {
     [260, 260, 640].forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
-    sheet.setTabColor('#667085');
+    sheet.setTabColor(color);
   }
-  const present = settingCells_(book);
-  SETTINGS.forEach(function (s) {
+  const present = keyCells_(book, name, items);
+  items.forEach(function (s) {
     const fresh = !present[s.key];
     const row = fresh ? sheet.getLastRow() + 1 : present[s.key].row;
     if (fresh) {
@@ -918,14 +1228,51 @@ function prepareSettings_(book) {
       sheet.getRange(row, cols.Spiegazione).setValue(s.note).setWrap(true);
     }
     const cell = sheet.getRange(row, cols.Valore).setNumberFormat(s.type === 'num' ? 'General' : '@').setBackground('#fffbe6').setHorizontalAlignment('left').setWrap(true);
-    if (s.type === 'yesno') cell.setDataValidation(listRule_(['Sì', 'No']));
+    if (s.type === 'yesno' || s.options) cell.setDataValidation(listRule_(s.options || ['Sì', 'No']));
     if (fresh) cell.setValue(toCell_(s.type, s.start));
   });
   protect_(sheet, body_(sheet, cols.Voce), 'voci');
 }
 
+function prepareRates_(book) {
+  const isNew = !book.getSheetByName(RATES_TAB);
+  const sheet = sheet_(book, RATES_TAB, RATES_HEADERS), cols = columns_(sheet);
+  styleHeader_(sheet);
+  const notes = ['Sigla della valuta, dalla scheda Azienda.', 'Quante unità di questa valuta vale 1 euro, secondo la Banca centrale europea.', 'Lo stesso cambio con la "Maggiorazione cambio" delle Impostazioni: è quello che il sito usa per gli importi indicativi.',
+    'Giorno a cui si riferisce il cambio.', 'A che cosa serve questa scheda.'];
+  RATES_HEADERS.forEach(function (h, i) {
+    sheet.getRange(1, cols[h]).setNote(notes[i] + ' Scritto dal programma.').setBackground(COLORS.headerAuto);
+    body_(sheet, cols[h]).setNumberFormat(i === 1 || i === 2 ? '#,##0.0000' : '@').setBackground(COLORS.auto).setWrap(true).setVerticalAlignment('top');
+    protect_(sheet, body_(sheet, cols[h]), h);
+  });
+  if (isNew) {
+    [100, 130, 180, 140, 520].forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
+    sheet.setTabColor('#667085');
+  }
+}
+
+/** An "Inizio" made by an earlier version gets the new lines and instructions; the rest stays as it is. */
+function completeHome_(sheet) {
+  if (!sheet.getLastRow()) return;
+  const texts = function (col) { return sheet.getRange(1, col, sheet.getLastRow(), 1).getValues().map(function (r) { return String(r[0]).trim(); }); };
+  const labels = values_(HOME_ROWS), first = texts(1);
+  const missing = labels.filter(function (l) { return first.indexOf(l) < 0; });
+  const last = Math.max.apply(null, labels.map(function (l) { return first.indexOf(l) + 1; }));
+  if (missing.length && last > 0) {
+    sheet.insertRowsAfter(last, missing.length);
+    sheet.getRange(last + 1, 1, missing.length, 2).setNumberFormat('@').setValues(missing.map(function (l) { return [l, '-']; }));
+  }
+  const written = texts(2);
+  const fresh = INSTRUCTIONS.map(function (t, i) { return [String(i + 1), t]; }).filter(function (r) { return written.indexOf(r[1]) < 0; });
+  if (!fresh.length) return;
+  const row = sheet.getLastRow() + 1;
+  ensureRows_(sheet, row + fresh.length - 1);
+  sheet.getRange(row, 1, fresh.length, 2).setNumberFormat('@').setValues(fresh).setFontSize(14).setWrap(true).setVerticalAlignment('top').setHorizontalAlignment('left');
+}
+
 function prepareHome_(book) {
-  if (book.getSheetByName(HOME_TAB)) return;
+  const present = book.getSheetByName(HOME_TAB);
+  if (present) return completeHome_(present);
   const sheet = book.insertSheet(HOME_TAB, 0);
   const labels = values_(HOME_ROWS);
   const rows = [['Ascenso: gestione del sito', ''], ['', ''], ['Situazione', '']]
@@ -988,16 +1335,48 @@ function isTriggerOwner_() {
 
 // ==== Import from the site ======================================================================
 
+// the catalogue tabs count as one: a tab emptied on purpose (no discounts) must not fill up again by itself
+const SECTIONS = {
+  catalogue: 'Prodotti, Codici, Sconti, Spedizioni, Paesi, Impostazioni', site: COMPANY_TAB, ui: SITE_TABS.texts.name, translations: SITE_TABS.translations.name,
+  guide: SITE_TABS.guide.name, materials: SITE_TABS.materials.name, testimonials: SITE_TABS.testimonials.name,
+};
+
+function sectionNames_(keys) {
+  return keys.map(function (k) { return SECTIONS[k]; }).join(', ');
+}
+
+/** Parts of the sheet with no data at all. */
+function blankSections_(book) {
+  const none = function (tab) { const t = readTab_(book, tab); return !t || !t.rows.length; };
+  return Object.keys(SECTIONS).filter(function (k) {
+    if (k === 'catalogue') return none(TABS.variants) && none(TABS.products);
+    if (k === 'site') return !company_(book);
+    return none(k === 'ui' ? SITE_TABS.texts : SITE_TABS[k]);
+  });
+}
+
+/** Parts still to fill. "Testimonianze" may stay empty on purpose, so it counts only before its first import. */
+function emptySections_(book) {
+  return blankSections_(book).filter(function (k) { return k !== 'testimonials' || !wasImported_(k); });
+}
+
 function importaDalSito() {
   guard_();
   const book = SpreadsheetApp.getActiveSpreadsheet();
-  const codes = readTab_(book, TABS.variants), products = readTab_(book, TABS.products);
-  if ((codes && codes.rows.length) || (products && products.rows.length)) {
-    const ui = SpreadsheetApp.getUi();
-    const answer = ui.alert('Importare i dati dal sito?', 'Prodotti, codici, prezzi, sconti, spedizioni e impostazioni del foglio vengono SOSTITUITI con quelli del sito. ' +
-      'Le modifiche non ancora pubblicate e i codici che sul sito non ci sono vanno persi. Giacenze, scorte minime, giorni di riordino e nomi delle immagini restano.\n\nContinuare?', ui.ButtonSet.YES_NO);
-    if (answer !== ui.Button.YES) return tell_('Importazione annullata', 'Non è cambiato nulla.');
-  }
+  const blank = blankSections_(book), empty = emptySections_(book);
+  const full = Object.keys(SECTIONS).filter(function (k) { return blank.indexOf(k) < 0; });
+  if (!full.length) return importFromSite_(book, true);
+  const ui = SpreadsheetApp.getUi();
+  const answer = ui.alert('Importare i dati dal sito?', 'Queste schede contengono già dei dati: ' + sectionNames_(full) + '.\n\n' +
+    'SÌ = vengono SOSTITUITE con i dati del sito. Le modifiche non ancora pubblicate, le correzioni e le righe che sul sito non ci sono vanno perse. Giacenze, scorte minime, giorni di riordino e nomi delle immagini restano.\n\n' +
+    'NO = restano come sono; ' + (empty.length ? 'riempio solo le schede vuote: ' + sectionNames_(empty) + '.' : 'aggiungo solo i testi che mancano nella scheda Testi, se ce ne sono.'), ui.ButtonSet.YES_NO);
+  if (answer === ui.Button.YES) return importFromSite_(book, true);
+  if (answer === ui.Button.NO) return importFromSite_(book, false);
+  return tell_('Importazione annullata', 'Non è cambiato nulla.');
+}
+
+/** Fills the tabs with the site's data: all of them, or only the empty ones plus the texts the sheet does not have yet. */
+function importFromSite_(book, replace) {
   const url = settings_(book).siteUrl + '/data/seed.json';
   let seed = null;
   try {
@@ -1008,33 +1387,135 @@ function importaDalSito() {
   }
   const complete = seed && seed.version === 1 && seed.settings && seed.shipping && Array.isArray(seed.products) && Array.isArray(seed.variants) && seed.variants.length && Array.isArray(seed.tiers);
   if (!complete) return tell_('Importazione non riuscita', 'Non riesco a leggere i dati da ' + url + '. Il foglio non è cambiato. Controllare "Indirizzo del sito" nella scheda Impostazioni e riprovare tra qualche minuto.');
+  const materials = seed.materials && Array.isArray(seed.materials.materials) ? seed.materials : null;
+  if (materials && materials.materials.length > MATERIAL_COLUMNS) return tell_('Importazione non riuscita', 'Il sito ha più di ' + MATERIAL_COLUMNS + ' materiali e la scheda Materiali non li contiene. Il foglio non è cambiato. Avvisare chi segue il sito.');
+  const has = {
+    catalogue: true, site: Boolean(seed.site), ui: Boolean(seed.ui && seed.ui.it), translations: Boolean(seed.translations), guide: Array.isArray(seed.guide) && seed.guide.length > 0,
+    materials: Boolean(materials), testimonials: Array.isArray(seed.testimonials),
+  };
 
+  const wanted = replace ? Object.keys(SECTIONS) : emptySections_(book);
+  const chosen = wanted.filter(function (k) { return has[k]; }), absent = wanted.filter(function (k) { return !has[k]; });
   prepareTabs_(book);
+  let added = 0;
   withLock_(function () {
-    replaceRows_(book, TABS.products, seed.products.map(function (p) {
-      const t = p.temperature || {};
-      return { slug: p.slug, name: p.name, family: p.family, order: p.order, featured: p.featured === true, summary: p.summary, material: p.material, use: p.use,
-        tempMin: t.min, tempMax: t.max, features: p.features || [], howto: p.howto || [], related: p.related || [], todo: p.todo || [] };
-    }), 'slug');
-    replaceRows_(book, TABS.variants, seed.variants.map(function (v) {
-      const out = {};
-      TABS.variants.columns.forEach(function (c) { if (!c.auto && !c.stock) out[c.key] = v[c.key]; });
-      return out;
-    }), 'code');
-    replaceRows_(book, TABS.tiers, seed.tiers);
-    replaceRows_(book, TABS.rates, seed.shipping.rates || []);
-    const eu = seed.shipping.eu || [], zones = seed.shipping.countries || [];
-    const listed = zones.map(function (c) { return c.country; });
-    replaceRows_(book, TABS.countries, zones.concat(eu.filter(function (c) { return listed.indexOf(c) < 0; }).map(function (c) { return { country: c, zone: '' }; })).map(function (c) {
-      return { country: c.country, name: COUNTRY_NAMES[c.country] || '', zone: c.zone, eu: eu.indexOf(c.country) >= 0 };
-    }));
-    const cells = settingCells_(book), sheet = book.getSheetByName(SETTINGS_TAB), col = columns_(sheet).Valore;
-    SETTINGS.forEach(function (s) {
-      if (s.key in seed.settings && cells[s.key]) sheet.getRange(cells[s.key].row, col).setValue(toCell_(s.type, seed.settings[s.key]));
-    });
-    stockChanged_(book);
+    const take = function (k) { return chosen.indexOf(k) >= 0; };
+    if (take('catalogue')) importCatalogue_(book, seed);
+    if (take('site')) importCompany_(book, seed.site);
+    if (has.ui) added = importTexts_(book, seed.ui, take('ui'));
+    if (take('translations')) importTranslations_(book, seed.translations);
+    if (take('guide')) replaceRows_(book, SITE_TABS.guide, seed.guide);
+    if (take('materials')) importMaterials_(book, materials);
+    if (take('testimonials')) importTestimonials_(book, seed.testimonials);
+    chosen.forEach(markImported_);
+    if (canTranslate_(readAll_(book))) syncTranslations_(book);
+    if (take('catalogue')) stockChanged_(book);
   });
-  return tell_('Importazione riuscita', 'Letti dal sito ' + seed.products.length + ' prodotti e ' + seed.variants.length + ' codici. Ora si possono modificare nelle schede.');
+  try { refreshRates_(book); } catch (err) { console.error(err); }
+  updateProgress_(book);
+  const later = absent.length ? ' Il sito non offre ancora i dati per: ' + sectionNames_(absent) + '. Ripetere l’importazione dopo il prossimo aggiornamento del sito.' : '';
+  if (!chosen.length) return tell_(added ? 'Testi aggiunti' : 'Niente da importare', (added ? 'Testi che mancavano, aggiunti nella scheda Testi: ' + added + '. Il resto non è cambiato.' : 'Non è cambiato nulla.') + later);
+  return tell_('Importazione riuscita', (chosen[0] === 'catalogue' ? 'Letti dal sito ' + seed.products.length + ' prodotti e ' + seed.variants.length + ' codici. ' : '') +
+    'Schede riempite: ' + sectionNames_(chosen) + '. Ora si possono modificare.' + later);
+}
+
+function importCatalogue_(book, seed) {
+  replaceRows_(book, TABS.products, seed.products.map(function (p) {
+    const t = p.temperature || {};
+    return { slug: p.slug, name: p.name, family: p.family, order: p.order, featured: p.featured === true, summary: p.summary, material: p.material, use: p.use,
+      tempMin: t.min, tempMax: t.max, features: p.features || [], howto: p.howto || [], related: p.related || [], todo: p.todo || [] };
+  }), 'slug');
+  replaceRows_(book, TABS.variants, seed.variants.map(function (v) {
+    const out = {};
+    TABS.variants.columns.forEach(function (c) { if (!c.auto && !c.stock) out[c.key] = v[c.key]; });
+    return out;
+  }), 'code');
+  replaceRows_(book, TABS.tiers, seed.tiers);
+  replaceRows_(book, TABS.rates, seed.shipping.rates || []);
+  const eu = seed.shipping.eu || [], zones = seed.shipping.countries || [];
+  const listed = zones.map(function (c) { return c.country; });
+  replaceRows_(book, TABS.countries, zones.concat(eu.filter(function (c) { return listed.indexOf(c) < 0; }).map(function (c) { return { country: c, zone: '' }; })).map(function (c) {
+    return { country: c.country, name: COUNTRY_NAMES[c.country] || '', zone: c.zone, eu: eu.indexOf(c.country) >= 0 };
+  }));
+  writeKeys_(book, SETTINGS_TAB, SETTINGS, seed.settings);
+}
+
+function writeKeys_(book, name, items, values) {
+  const cells = keyCells_(book, name, items), sheet = book.getSheetByName(name), col = columns_(sheet).Valore;
+  items.forEach(function (s) {
+    if (s.key in values && cells[s.key]) sheet.getRange(cells[s.key].row, col).setValue(toCell_(s.type, values[s.key]));
+  });
+}
+
+function importCompany_(book, site) {
+  writeKeys_(book, COMPANY_TAB, COMPANY, Object.assign({}, site, Array.isArray(site.currencies) ? { currencies: site.currencies.join(', ') } : {}));
+}
+
+/** Writes the site's texts, page by page. Without `replace` only those whose key the sheet does not have; returns how many. */
+function importTexts_(book, ui, replace) {
+  const tab = SITE_TABS.texts, order = Object.keys(PAGES);
+  const rank = function (key) { const i = order.indexOf(String(key).split('.')[0]); return i < 0 ? order.length : i; };
+  const present = {};
+  if (!replace) readTab_(book, tab).rows.forEach(function (r) { present[r.key] = true; });
+  const records = Object.keys(ui.it).filter(function (k) { return !present[k]; }).map(function (k) {
+    const record = { key: k, where: PAGES[k.split('.')[0]] || 'Altro', it: ui.it[k], source: ui.it[k], pending: '' };
+    Object.keys(LANGS).forEach(function (l) { record[l] = ui[l] && ui[l][k] || ''; });
+    return record;
+  });
+  records.sort(function (a, b) { return rank(a.key) - rank(b.key); }); // stable: within a page the site's order stays
+  if (replace) replaceRows_(book, tab, records, 'key');
+  else addRows_(book, tab, records, function (cells, cols) { return rank(cells[cols.Chiave - 1]); });
+  saveTextKeys_(ui.it);
+  return records.length;
+}
+
+/** { en: { italian: translation } } as rows of "Traduzioni". */
+function translationRecords_(kind, byLang) {
+  const found = new Map();
+  Object.keys(LANGS).forEach(function (l) {
+    const texts = byLang && byLang[l] || {};
+    Object.keys(texts).forEach(function (it) {
+      if (!found.has(it)) found.set(it, { it: it, kind: kind, state: TEXT_STATE.auto });
+      found.get(it)[l] = texts[it];
+    });
+  });
+  return Array.from(found.values());
+}
+
+function importTranslations_(book, translations) {
+  const before = {}, langs = Object.keys(LANGS);
+  const same = function (r) { return langs.map(function (l) { return r[l] || ''; }).join('\n'); };
+  readTab_(book, SITE_TABS.translations).rows.forEach(function (r) { before[r.kind + '|' + r.it] = r; });
+  const records = translationRecords_('catalog', translations.catalog).concat(translationRecords_('guide', translations.guide));
+  records.forEach(function (r) {
+    const old = before[r.kind + '|' + r.it];
+    if (old && old.state === TEXT_STATE.checked && same(old) === same(r)) r.state = TEXT_STATE.checked;
+  });
+  replaceRows_(book, SITE_TABS.translations, records);
+}
+
+function importMaterials_(book, m) {
+  const row = function (section, label, values, translate) {
+    const out = { section: section, label: label, translate: translate };
+    for (let i = 0; i < MATERIAL_COLUMNS; i++) out['m' + (i + 1)] = values[i] || '';
+    return out;
+  };
+  replaceRows_(book, SITE_TABS.materials, [row('names', '', m.materials, null)].concat(
+    (m.mechanical || []).map(function (r) { return row('mechanical', r.label, r.values, r.translate === true); }),
+    (m.resistance || []).map(function (r) { return row('resistance', r.label, r.values, null); })));
+}
+
+/** The Italian goes in "Testimonianze", the other languages in "Traduzioni" with the rest. */
+function importTestimonials_(book, list) {
+  replaceRows_(book, SITE_TABS.testimonials, list.map(function (t) { return { quote: t.quote && t.quote.it || '', author: t.author || '', role: t.role && t.role.it || '' }; }));
+  const byLang = {}, present = {};
+  list.forEach(function (t) {
+    [t.quote, t.role].forEach(function (text) {
+      if (text && text.it) Object.keys(LANGS).forEach(function (l) { if (text[l]) (byLang[l] = byLang[l] || {})[text.it] = text[l]; });
+    });
+  });
+  readTab_(book, SITE_TABS.translations).rows.forEach(function (r) { if (r.kind === 'testimonial') present[r.it] = true; });
+  addRows_(book, SITE_TABS.translations, translationRecords_('testimonial', byLang).filter(function (r) { return !present[r.it]; }));
 }
 
 // ==== Pictures: from the site into the Drive folder ==============================================
@@ -1101,7 +1582,14 @@ function copiaImmaginiDalSito() {
     }
   }
   CacheService.getScriptCache().remove('images');
+  // every picture of the site is now in Drive and named: from here on the sheet decides which pictures the site shows
+  const complete = !stopped && !failed.length && wanted.length > 0;
+  if (complete) {
+    const cells = settingCells_(book), tab = book.getSheetByName(SETTINGS_TAB);
+    if (cells.imagesFromSheet) tab.getRange(cells.imagesFromSheet.row, columns_(tab).Valore).setValue(toCell_('yesno', true));
+  }
   const text = 'Copiate ' + copied + ' immagini nella cartella di Drive; scritti ' + named + ' nomi nelle colonne Foto e Disegno della scheda Prodotti.' +
+    (complete ? ' Da ora il sito mostra solo le immagini scritte in quelle colonne ("Immagini solo dal foglio" è Sì nelle Impostazioni).' : '') +
     (failed.length ? ' Non riuscite: ' + failed.slice(0, 5).join(', ') + (failed.length > 5 ? ' e altre ' + (failed.length - 5) : '') + '.' : '') +
     (stopped ? ' Il tempo è finito prima della fine: usare di nuovo lo stesso comando per continuare.' : '') +
     ' Le immagini con "draft" nel nome sono bozze: sul sito portano la scritta "bozza".';
@@ -1142,8 +1630,13 @@ function findProblems_(book) {
   const add = function (tab, row, text) { problems.push({ tab: tab.name, row: row, text: text }); };
 
   // cells that hold the wrong kind of value, in every tab
-  Object.keys(TABS).forEach(function (k) {
-    const tab = TABS[k];
+  const tabs = Object.assign({}, TABS);
+  Object.keys(SITE_TABS).forEach(function (k) {
+    data[k] = readTab_(book, SITE_TABS[k]);
+    if (data[k] && data[k].rows.length) tabs[k] = SITE_TABS[k];
+  });
+  Object.keys(tabs).forEach(function (k) {
+    const tab = tabs[k];
     data[k].missing.forEach(function (h) { add(tab, 1, 'manca la colonna "' + h + '". ' + REPAIR); });
     data[k].rows.forEach(function (r) {
       tab.columns.forEach(function (c) {
@@ -1244,7 +1737,107 @@ function findProblems_(book) {
       if (v.stock !== null && latest[v.code] === REASONS.test) add(TABS.variants, v.row, 'la giacenza del codice ' + v.code + ' è ancora quella di prova. Scrivere quella vera o svuotare la cella.');
     });
   }
+  siteProblems_(book, data, add);
   return problems.concat(findImages_(data.products.rows, setting.imagesFolder).problems);
+}
+
+/** Problems in the tabs of the rest of the site; a tab not filled yet has none. */
+function siteProblems_(book, data, add) {
+  const rows = function (k) { return data[k] ? data[k].rows : []; };
+  const braces = function (tab, r) {
+    if (!r.it) return;
+    Object.keys(LANGS).forEach(function (l) {
+      if (!r[l] || (tab === SITE_TABS.texts && outdated_(r, l)) || placeholders_(r[l]) === placeholders_(r.it)) return;
+      add(tab, r.row, LANGS[l] + ': le parole tra parentesi graffe devono essere le stesse dell’italiano (' + (placeholders_(r.it) || 'nessuna') + ').');
+    });
+  };
+
+  const known = textKeys_(), seen = {};
+  if (data.texts) {
+    const t = SITE_TABS.texts;
+    rows('texts').forEach(function (r) {
+      if (!/^\w+(\.\w+)*$/.test(r.key)) return add(t, r.row, 'la chiave del testo manca o è stata cambiata. Annullare la modifica (Ctrl + Z) o usare File > Cronologia delle versioni.');
+      if (seen[r.key]) add(t, r.row, 'la chiave "' + r.key + '" è già alla riga ' + seen[r.key] + '.');
+      else seen[r.key] = r.row;
+      if (!r.it && !known[r.key]) add(t, r.row, 'manca il testo italiano (' + r.key + ').');
+      braces(t, r);
+    });
+    const gone = Object.keys(known).filter(function (k) { return !seen[k]; });
+    if (gone.length) {
+      add(t, 0, (gone.length === 1 ? 'manca 1 testo che il sito usa: ' : 'mancano ' + gone.length + ' testi che il sito usa: ') + gone.slice(0, 5).join(', ') + (gone.length > 5 ? '…' : '') +
+        '. Per rimetterli: menu Ascenso > Manutenzione > Importa i dati dal sito, poi rispondere NO.');
+    }
+  }
+
+  const pairs = {};
+  rows('translations').forEach(function (r) {
+    const t = SITE_TABS.translations, key = r.kind + '|' + r.it;
+    if (!r.it) return add(t, r.row, 'manca il testo italiano. Cancellare la riga.');
+    if (!TEXT_KINDS[r.kind]) add(t, r.row, 'il tipo deve essere uno di questi: ' + values_(TEXT_KINDS).join(', ') + '.');
+    if (pairs[key]) add(t, r.row, 'lo stesso testo è già alla riga ' + pairs[key] + '. Tenerne una sola.');
+    else pairs[key] = r.row;
+    braces(t, r);
+  });
+
+  const fluids = {};
+  rows('guide').forEach(function (r) {
+    const t = SITE_TABS.guide;
+    if (!r.fluid) add(t, r.row, 'manca il nome del fluido.');
+    else if (/[;\n]|^"/.test(r.fluid)) add(t, r.row, 'il nome del fluido non può contenere punto e virgola o a capo, né iniziare con le virgolette.');
+    else if (fluids[r.fluid]) add(t, r.row, 'il fluido "' + r.fluid + '" è già alla riga ' + fluids[r.fluid] + '.');
+    else fluids[r.fluid] = r.row;
+    t.columns.forEach(function (c) {
+      if (c.rating && r[c.key] && !/^([ABCX](-[ABCX])?|-)$/.test(r[c.key])) add(t, r.row, c.header + ': "' + r[c.key] + '" non è una valutazione. Usare A, B, C, X, due lettere con il trattino (A-B) oppure solo il trattino.');
+    });
+  });
+
+  if (rows('materials').length) {
+    const t = SITE_TABS.materials, names = materialNames_(rows('materials')), count = { names: 0, mechanical: 0, resistance: 0 };
+    rows('materials').forEach(function (r) {
+      if (!MATERIAL_SECTIONS[r.section]) return add(t, r.row, 'la tabella va scelta dal menu: ' + values_(MATERIAL_SECTIONS).join(', ') + '.');
+      count[r.section]++;
+      if (r.section === 'names') {
+        if (count.names > 1) add(t, r.row, 'c’è già una riga "' + MATERIAL_SECTIONS.names + '".');
+        if (!names.length || names.some(function (n) { return !n; })) add(t, r.row, 'manca il nome di un materiale.');
+        return;
+      }
+      if (!r.label) add(t, r.row, 'manca il nome della proprietà.');
+      if (r.section === 'mechanical' && r.translate === null) add(t, r.row, 'Valori da tradurre: scegliere Sì oppure No.');
+      t.columns.forEach(function (c) {
+        if (!c.material || !r[c.key]) return;
+        if (c.material > names.length) add(t, r.row, c.header + ': c’è un valore ma manca il nome del materiale.');
+        if (r.section === 'resistance' && !/^(\d+:)?[OBSI]$/.test(r[c.key])) add(t, r.row, c.header + ': "' + r[c.key] + '" non è una valutazione. Usare O, B, S oppure I, anche con la temperatura davanti (180:O).');
+      });
+    });
+    Object.keys(count).forEach(function (k) { if (!count[k]) add(t, 0, 'manca ' + (k === 'names' ? 'la riga "' : 'la tabella "') + MATERIAL_SECTIONS[k] + '".'); });
+  }
+
+  rows('testimonials').forEach(function (r) {
+    if (!r.quote) add(SITE_TABS.testimonials, r.row, 'manca la frase del cliente.');
+    if (!r.author) add(SITE_TABS.testimonials, r.row, 'manca l’autore.');
+  });
+
+  if (!company_(book)) return;
+  const cells = keyCells_(book, COMPANY_TAB, COMPANY), tab = { name: COMPANY_TAB };
+  COMPANY.forEach(function (c) {
+    const cell = cells[c.key];
+    if (!cell) return add(tab, 0, 'manca la voce "' + c.label + '". ' + REPAIR);
+    const value = fromCell_(c.type, cell.value), wrong = function (text) { add(tab, cell.row, '"' + c.label + '": ' + text); };
+    if (value === '' || value === null) { if (c.needed) wrong('manca il valore.'); return; }
+    if (c.type === 'text' && /\n/.test(value)) wrong('deve stare su una riga sola.');
+    if (c.key === 'founded' && !(value % 1 === 0 && value >= 1800 && value <= new Date().getFullYear())) wrong('deve essere un anno di quattro cifre, non futuro.');
+    if (c.key === 'email' && !/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;.]{2,}$/.test(value)) wrong('"' + value + '" non sembra un indirizzo email.');
+    if (c.key === 'country' && !/^[A-Z]{2}$/.test(value)) wrong('servono due lettere maiuscole (IT).');
+    if (c.key === 'imagesDefault' && !PICTURE_KINDS[value]) wrong('scegliere Foto oppure Disegno.');
+    if (c.key !== 'currencies') return;
+    const list = currencyList_(value), bank = savedRates_();
+    list.forEach(function (x, i) {
+      if (!/^[A-Z]{3}$/.test(x)) wrong('"' + x + '" non è una sigla di tre lettere maiuscole (EUR, GBP, USD).');
+      else if (list.indexOf(x) < i) wrong('la sigla ' + x + ' è ripetuta.');
+      else if (bank && x !== 'EUR' && !(bank.rates[x] > 0)) wrong('la Banca centrale europea non pubblica il cambio di ' + x + ': toglierla.');
+    });
+    if (list.indexOf('EUR') < 0) wrong('EUR deve esserci sempre.');
+  });
 }
 
 function problemsText_(problems) {
@@ -1257,6 +1850,335 @@ function checkText_() {
   const problems = findProblems_(SpreadsheetApp.getActiveSpreadsheet());
   return problems.length ? (problems.length === 1 ? 'C’è 1 cosa da correggere:' : 'Ci sono ' + problems.length + ' cose da correggere:') + '\n\n' + problemsText_(problems)
     : 'Tutto a posto: i dati sono pronti per essere pubblicati.';
+}
+
+// ==== Automatic translation =====================================================================
+// "Testi" remembers the Italian each translation was made from; "Da aggiornare" lists the languages that no longer
+// match it. An empty "Da aggiornare" beside a changed Italian text means that nobody has looked at the change yet.
+
+const TRANSLATE_MS = 4.5 * 60 * 1000; // Google stops a run after 6 minutes
+const DAILY_TRANSLATE_MS = 3 * 60 * 1000;
+const PUBLISH_TRANSLATE_MS = 90 * 1000;
+const BATCH_TEXTS = 25;
+const BATCH_CHARS = 3000;
+// {placeholders} and brand names: they come back from a translation exactly as they went in, or it is thrown away
+const KEEP = /\{\w+\}|ANAS[\/ ]\d+®?|Silikone®?(?: HW\/\d+®?)?|Viton®?|Haurio|Guko|Sil-Food/g;
+// "courtesy translation: the Italian text prevails": it exists only in the other languages
+const NEVER_TRANSLATED = ['terms.note'];
+
+function placeholders_(text) {
+  return Array.from(new Set(String(text).match(/\{\w+\}/g) || [])).sort().join(' ');
+}
+
+function translatable_(r) {
+  return Boolean(r.key && r.it) && NEVER_TRANSLATED.indexOf(r.key) < 0;
+}
+
+/** Languages of a row of "Testi" that no longer match its Italian; `afresh` ignores what "Da aggiornare" says. */
+function staleLangs_(r, afresh) {
+  if (!translatable_(r) || !r.source || r.source === r.it) return [];
+  const listed = afresh ? [] : r.pending.toLowerCase().split(/[\s,;]+/).filter(function (l) { return LANGS[l]; });
+  return listed.length ? listed : Object.keys(LANGS).filter(function (l) { return r[l]; });
+}
+
+/** An old translation that would break the new page: left out until it is translated again. */
+function outdated_(r, lang) {
+  return staleLangs_(r).indexOf(lang) >= 0 && placeholders_(r[lang]) !== placeholders_(r.it);
+}
+
+/** Nothing is translated before the first import, or the machine would take the place of the site's translations. */
+function canTranslate_(data) {
+  return Boolean(data.texts && data.translations) && (data.translations.rows.length > 0 || wasImported_('translations'));
+}
+
+/** Italian texts on the site, by kind (same list as scripts/i18n-check.mjs); `complete` = the tabs they come from are filled. */
+function usedTexts_(data) {
+  const rows = function (k) { return data[k] ? data[k].rows : []; };
+  const list = function (values) { return Array.from(new Set(values.filter(String))); };
+  const catalog = [], quotes = [];
+  rows('products').forEach(function (p) { catalog.push.apply(catalog, [p.name, p.summary, p.material, p.use].concat(p.features, p.howto)); });
+  rows('variants').forEach(function (v) { catalog.push(v.group, v.label); });
+  rows('materials').forEach(function (m) {
+    if (m.section === 'names') return;
+    catalog.push(m.label);
+    if (m.section === 'mechanical' && m.translate === true) for (let i = 1; i <= MATERIAL_COLUMNS; i++) catalog.push(m['m' + i]);
+  });
+  rows('testimonials').forEach(function (t) { quotes.push(t.quote, t.role); });
+  return {
+    texts: { catalog: list(catalog), guide: list(rows('guide').map(function (g) { return g.fluid; })), testimonial: list(quotes) },
+    complete: { catalog: rows('products').length > 0 && rows('variants').length > 0 && rows('materials').length > 0, guide: rows('guide').length > 0, testimonial: Boolean(data.testimonials) },
+  };
+}
+
+/** One row in "Traduzioni" for every Italian text in use; the others are marked, never deleted. Call inside withLock_. */
+function syncTranslations_(book) {
+  const data = readAll_(book), used = usedTexts_(data), table = data.translations, col = table.cols.Stato, present = {};
+  const inUse = {};
+  Object.keys(TEXT_KINDS).forEach(function (kind) { inUse[kind] = new Set(used.texts[kind]); });
+  table.rows.forEach(function (r) {
+    present[r.kind + '|' + r.it] = true;
+    if (!TEXT_KINDS[r.kind] || !col) return;
+    const now = inUse[r.kind].has(r.it);
+    if (!now && used.complete[r.kind] && r.state !== TEXT_STATE.unused) table.sheet.getRange(r.row, col).setValue(TEXT_STATE.unused);
+    if (now && r.state === TEXT_STATE.unused) table.sheet.getRange(r.row, col).setValue(TEXT_STATE.auto);
+  });
+  const fresh = [];
+  Object.keys(TEXT_KINDS).forEach(function (kind) {
+    used.texts[kind].forEach(function (it) { if (!present[kind + '|' + it]) fresh.push({ it: it, kind: kind, state: '' }); });
+  });
+  addRows_(book, SITE_TABS.translations, fresh);
+}
+
+/** Brings "Da aggiornare" up to date in "Testi". Call inside withLock_. */
+function syncTexts_(book) {
+  const table = readTab_(book, SITE_TABS.texts);
+  table.rows.forEach(function (r) { if (translatable_(r)) writeStale_(table, r, staleLangs_(r)); });
+}
+
+/** Languages still to update; when none is left, the translations belong to the Italian as it is now. */
+function writeStale_(table, r, langs) {
+  const text = langs.join(', ').toUpperCase();
+  if (r.pending !== text) table.sheet.getRange(r.row, table.cols['Da aggiornare']).setValue(text);
+  if (!langs.length && r.source !== r.it) table.sheet.getRange(r.row, table.cols['Italiano tradotto']).setValue(toCell_('text', r.it));
+  r.pending = text;
+  if (!langs.length) r.source = r.it;
+}
+
+/** Everything left to translate, one entry per text and language. */
+function translationJobs_(data) {
+  const jobs = [];
+  if (!canTranslate_(data)) return jobs;
+  Object.keys(LANGS).forEach(function (lang) {
+    data.texts.rows.forEach(function (r) {
+      if (translatable_(r) && (!r[lang] || staleLangs_(r).indexOf(lang) >= 0)) jobs.push({ tab: 'texts', id: r.key, name: r.key, lang: lang, it: r.it, old: r[lang] });
+    });
+    data.translations.rows.forEach(function (r) {
+      if (r.it && TEXT_KINDS[r.kind] && r.state !== TEXT_STATE.unused && !r[lang]) jobs.push({ tab: 'translations', id: r.kind + '|' + r.it, name: r.it, lang: lang, it: r.it, old: '' });
+    });
+  });
+  return jobs;
+}
+
+/** How many Italian texts still miss a translation or have an old one, new ones without a row included. */
+function waitingTexts_(data) {
+  if (!canTranslate_(data)) return 0;
+  const used = usedTexts_(data).texts, ids = new Set(translationJobs_(data).map(function (j) { return j.id; }));
+  const present = new Set(data.translations.rows.map(function (r) { return r.kind + '|' + r.it; }));
+  Object.keys(used).forEach(function (kind) { used[kind].forEach(function (it) { if (!present.has(kind + '|' + it)) ids.add(kind + '|' + it); }); });
+  return ids.size;
+}
+
+/**
+ * Fills the empty translations and renews those whose Italian changed, for at most `budget` milliseconds. What is left
+ * is taken up by the next run. The lock is not held while Google translates: an order must not wait.
+ */
+function translateTexts_(book, budget) {
+  const started = Date.now();
+  const report = { ready: true, done: 0, left: 0, lost: [], failed: false };
+  if (!canTranslate_(readAll_(book))) return Object.assign(report, { ready: false });
+  withLock_(function () { syncTranslations_(book); syncTexts_(book); });
+  const queue = batches_(translationJobs_(readAll_(book)));
+  let failures = 0;
+  while (queue.length && failures < 2 && Date.now() - started <= budget) {
+    const batch = queue.shift();
+    let results;
+    try {
+      results = translateBatch_(batch);
+    } catch (err) {
+      console.error('LanguageApp: ' + err);
+      report.failed = true;
+      if (batch.length > 1) { // one text may be the cause: try them alone, and give up after two failures in a row
+        queue.unshift.apply(queue, batch.map(function (j) { return [j]; }));
+        Utilities.sleep(1000);
+      } else {
+        failures++;
+        report.left++;
+      }
+      continue;
+    }
+    failures = 0;
+    withLock_(function () { storeTranslations_(book, batch, results); });
+    batch.forEach(function (job, i) {
+      if (results[i] !== null) report.done++;
+      else report.lost.push(job.name.slice(0, 60) + ' (' + job.lang.toUpperCase() + ')');
+    });
+  }
+  queue.forEach(function (batch) { report.left += batch.length; });
+  report.failed = report.failed && report.left > 0;
+  return report;
+}
+
+/** Jobs of one language together, up to a size sent in one call. */
+function batches_(jobs) {
+  const out = [];
+  let chars = 0;
+  jobs.forEach(function (job) {
+    const last = out[out.length - 1];
+    if (last && last[0].lang === job.lang && last.length < BATCH_TEXTS && chars + job.it.length <= BATCH_CHARS) { last.push(job); chars += job.it.length; }
+    else { out.push([job]); chars = job.it.length; }
+  });
+  return out;
+}
+
+/** Translations of one batch, in its order; null where a placeholder or a brand name did not survive. */
+function translateBatch_(batch) {
+  const lang = batch[0].lang, results = new Array(batch.length).fill(null), send = [];
+  const ask = function (html) { return LanguageApp.translate(html, 'it', lang, { contentType: 'html' }); };
+  // sizes and symbols are the same in every language
+  batch.forEach(function (job, i) { if (/\p{L}/u.test(job.it.replace(KEEP, ''))) send.push(i); else results[i] = job.it; });
+  if (send.length > 1) {
+    const html = ask(send.map(function (i) { return '<p id="t' + i + '">' + protectText_(batch[i].it) + '</p>'; }).join('\n'));
+    const parts = {}, paragraph = /<p id\s*=\s*["']?t(\d+)["']?\s*>([\s\S]*?)<\/p>/gi;
+    let m;
+    while ((m = paragraph.exec(html))) parts[m[1]] = m[1] in parts ? '' : m[2];
+    send.forEach(function (i) { if (parts[i]) results[i] = restoreText_(parts[i], batch[i].it); });
+  }
+  // alone, or once more alone when it came back damaged from the batch
+  send.forEach(function (i) { if (results[i] === null) results[i] = restoreText_(ask(protectText_(batch[i].it)), batch[i].it); });
+  return results;
+}
+
+/** Html for the translator, with the parts of KEEP marked as not to be translated. */
+function protectText_(text) {
+  const words = text.match(KEEP) || [];
+  return text.split(KEEP).map(function (piece, i) {
+    return esc_(piece) + (i < words.length ? '<span translate="no" class="notranslate">' + words[i] + '</span>' : '');
+  }).join('').replace(/\n/g, '<br>');
+}
+
+/** Plain text of a translation, or null when it is empty, still has tags in it, or lost something of KEEP. */
+function restoreText_(html, it) {
+  const text = String(html).replace(/\s+/g, ' ').replace(/<\/span>\s+(?=[,.)])/gi, '').replace(/<\/?span[^>]*>/gi, '').replace(/ ?<br\s*\/?> ?/gi, '\n');
+  if (/<\/?[a-z][^>]*>/i.test(text)) return null;
+  const plain = text.replace(/&#(\d+);/g, function (_, n) { return String.fromCodePoint(Number(n)); }).replace(/&#x([0-9a-f]+);/gi, function (_, n) { return String.fromCodePoint(parseInt(n, 16)); })
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
+  const kept = function (s) { return (s.match(KEEP) || []).sort().join('|'); };
+  return plain && kept(plain) === kept(it) ? plain : null;
+}
+
+/** Writes a batch where the sheet still is as it was when the batch was made: rows may have moved, people may have typed. */
+function storeTranslations_(book, batch, results) {
+  ['texts', 'translations'].forEach(function (key) {
+    if (!batch.some(function (j) { return j.tab === key; })) return;
+    const table = readTab_(book, SITE_TABS[key]), byId = {};
+    table.rows.forEach(function (r) { byId[key === 'texts' ? r.key : r.kind + '|' + r.it] = r; });
+    batch.forEach(function (job, i) {
+      const r = job.tab === key && byId[job.id];
+      if (!r || r.it !== job.it || r[job.lang] !== job.old) return;
+      const result = results[i], stale = key === 'texts' ? staleLangs_(r) : [];
+      if (result !== null || job.old) table.sheet.getRange(r.row, table.cols[LANGS[job.lang]]).setValue(toCell_('text', result === null ? '' : result));
+      r[job.lang] = result || '';
+      if (key === 'texts') writeStale_(table, r, stale.filter(function (l) { return l !== job.lang; }));
+      else if (result !== null && r.state !== TEXT_STATE.auto) {
+        table.sheet.getRange(r.row, table.cols.Stato).setValue(TEXT_STATE.auto);
+        r.state = TEXT_STATE.auto;
+      }
+    });
+  });
+}
+
+function translateNow_() {
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const report = translateTexts_(book, TRANSLATE_MS);
+  updateProgress_(book);
+  return { ok: report.ready, message: translationText_(report) };
+}
+
+function translationText_(report) {
+  if (!report.ready) return 'Le traduzioni del sito non sono ancora nel foglio. Prima usare il menu Ascenso > Manutenzione > Importa i dati dal sito.';
+  const out = [report.done ? (report.done === 1 ? 'Scritta 1 traduzione.' : 'Scritte ' + report.done + ' traduzioni.') + ' Sono automatiche: conviene farle leggere a chi conosce la lingua.'
+    : report.left || report.lost.length ? '' : 'Non ci sono testi nuovi da tradurre.'];
+  if (report.failed) out.push('Il traduttore di Google non risponde o ha raggiunto il limite di oggi. Traduzioni ancora da fare: ' + report.left + '. Il programma riprova domani mattina; oppure usare "Traduci i testi nuovi" più tardi.');
+  else if (report.left) out.push('Il tempo è finito prima della fine. Traduzioni ancora da fare: ' + report.left + '. Per continuare usare "Traduci i testi nuovi".');
+  if (report.lost.length) {
+    out.push('Da tradurre a mano, perché il traduttore ha cambiato un nome di prodotto o una parola tra parentesi graffe: ' + report.lost.slice(0, 8).join('; ') +
+      (report.lost.length > 8 ? '; e altre ' + (report.lost.length - 8) : '') + '.');
+  }
+  if (report.left || report.lost.length) out.push('Dove manca una traduzione il sito mostra l’inglese o l’italiano.');
+  return out.filter(String).join('\n\n');
+}
+
+/** Rows and language columns touched by a change typed in a tab. */
+function touched_(table, range) {
+  const inside = function (col) { return col >= range.getColumn() && col <= range.getLastColumn(); };
+  return {
+    rows: table.rows.filter(function (r) { return r.row >= range.getRow() && r.row <= range.getLastRow(); }),
+    langs: Object.keys(LANGS).filter(function (l) { return inside(table.cols[LANGS[l]]); }),
+    has: function (header) { return inside(table.cols[header]); },
+  };
+}
+
+/** A translation corrected by a person counts as checked, unless the state was chosen in the same change. */
+function translationsEdited_(book, range) {
+  const table = readTab_(book, SITE_TABS.translations), hit = touched_(table, range);
+  if (hit.has('Stato')) return;
+  hit.rows.forEach(function (r) {
+    if (r.state !== TEXT_STATE.checked && r.state !== TEXT_STATE.unused && hit.langs.some(function (l) { return r[l]; })) table.sheet.getRange(r.row, table.cols.Stato).setValue(TEXT_STATE.checked);
+  });
+}
+
+/** Italian changed: its translations are listed as old. A translation typed by a person is no longer old. */
+function textsEdited_(book, range) {
+  const table = readTab_(book, SITE_TABS.texts), hit = touched_(table, range), italian = hit.has('Italiano');
+  if (!italian && !hit.langs.length && !hit.has('Da aggiornare')) return;
+  hit.rows.forEach(function (r) {
+    if (!translatable_(r)) return;
+    if (!italian && !hit.langs.length) return r.pending ? undefined : writeStale_(table, r, []);
+    writeStale_(table, r, staleLangs_(r, italian).filter(function (l) { return hit.langs.indexOf(l) < 0 || !r[l]; }));
+  });
+}
+
+// ==== Exchange rates (information only) =========================================================
+
+/** Last rates read from the European Central Bank: { date, rates }, or null. */
+function savedRates_() {
+  try { return JSON.parse(property_('BANK_RATES') || 'null'); } catch (err) { return null; }
+}
+
+/** Reads the bank's daily rates and rewrites "Cambi"; the old ones stay when the bank does not answer. */
+function refreshRates_(book) {
+  let feed = null;
+  try {
+    const res = UrlFetchApp.fetch(RATES_FEED, { muteHttpExceptions: true });
+    if (res.getResponseCode() === 200) feed = parseRates_(res.getContentText());
+  } catch (err) {
+    console.error('Bank rates: ' + err);
+  }
+  if (feed) setProperty_('BANK_RATES', JSON.stringify(feed));
+  writeRates_(book);
+  return feed ? 'Cambi aggiornati: sono quelli del ' + italianDay_(feed.date) + '. Sono nella scheda Cambi.' : 'Non riesco a leggere i cambi della Banca centrale europea. Restano quelli di prima; riprovare più tardi.';
+}
+
+/** The bank's feed, read as scripts/update-rates.mjs does. */
+function parseRates_(xml) {
+  const date = String(xml).match(/time=['"](\d{4}-\d{2}-\d{2})['"]/), rates = {}, one = /currency=['"]([A-Z]{3})['"]\s+rate=['"]([\d.]+)['"]/g;
+  let m;
+  while ((m = one.exec(xml))) rates[m[1]] = Number(m[2]);
+  return date && Object.keys(rates).length ? { date: date[1], rates: rates } : null;
+}
+
+function italianDay_(iso) {
+  return iso.split('-').reverse().join('/');
+}
+
+function writeRates_(book) {
+  const sheet = book.getSheetByName(RATES_TAB), bank = savedRates_(), site = company_(book);
+  if (!sheet) return;
+  const cols = columns_(sheet), width = sheet.getLastColumn(), count = sheet.getLastRow() - 1;
+  if (RATES_HEADERS.some(function (h) { return !cols[h]; })) return;
+  const markup = settings_(book).fxMarkupPct;
+  const info = 'Solo per informazione: scrivere qui non cambia il sito. A ogni pubblicazione il sito prende i cambi dalla stessa fonte, la Banca centrale europea, e aggiunge la maggiorazione delle Impostazioni (ora ' + String(markup).replace('.', ',') + '%). Le fatture restano in euro.';
+  const list = (site && site.currencies || []).filter(function (c) { return c !== 'EUR'; });
+  const grid = (list.length ? list : ['']).map(function (c, i) {
+    const rate = bank && bank.rates[c] || '';
+    const values = [c, rate, rate && Math.round(rate * (1 + markup / 100) * 1e6) / 1e6, rate && italianDay_(bank.date), i ? '' : info];
+    const line = new Array(width).fill('');
+    RATES_HEADERS.forEach(function (h, k) { line[cols[h] - 1] = values[k]; });
+    return line;
+  });
+  if (count > 0) sheet.getRange(2, 1, count, width).clearContent();
+  ensureRows_(sheet, grid.length + 1);
+  sheet.getRange(2, 1, grid.length, width).setValues(grid);
 }
 
 // ==== Publish ===================================================================================
@@ -1273,18 +2195,49 @@ function statoPubblicazione() {
   return publishState_();
 }
 
-/** Checks the data and starts the site's build on GitHub. Returns { ok, message }. */
-function publish_() {
+/** Translates what is new, checks the data and starts the site's build on GitHub. Returns { ok, message, problems }. */
+function publish_(alreadyTranslated) {
   const book = SpreadsheetApp.getActiveSpreadsheet();
+  let after = '';
+  if (!alreadyTranslated && property_('GITHUB_TOKEN')) {
+    // a text without translation is no reason to stop: the site shows english or italian in its place
+    try {
+      const report = translateTexts_(book, PUBLISH_TRANSLATE_MS);
+      if (report.left || report.lost.length) after = '\n\n' + translationText_(report);
+    } catch (err) {
+      console.error('Translation before publishing: ' + err);
+    }
+  }
   const problems = findProblems_(book);
-  if (problems.length) return { ok: false, message: 'Non ho pubblicato: il sito resta com’era. Correggere questi punti e riprovare:\n\n' + problemsText_(problems) };
+  if (problems.length) return { ok: false, message: 'Non ho pubblicato: il sito resta com’era. Correggere questi punti e riprovare:\n\n' + problemsText_(problems), problems: problems.length };
   if (!property_('GITHUB_TOKEN')) return { ok: false, message: NO_TOKEN };
+  const data = readAll_(book), print = fingerprint_(book, data);
   const res = github_('post', '/dispatches', { ref: 'main' });
   if (res.code < 200 || res.code > 299) return { ok: false, message: 'Non ho pubblicato: il sito resta com’era. ' + githubError_(res.code) };
   const now = new Date();
   PropertiesService.getScriptProperties().setProperty('LAST_PUBLISH', String(now.getTime()));
+  setProperty_('PUBLISHED_PRINT', print);
+  if (data.testimonials && data.testimonials.rows.length) markImported_('testimonials');
   setHome_(book, HOME_ROWS.published, dateText_(now));
-  return { ok: true, message: 'Pubblicazione avviata. Il sito si aggiorna tra qualche minuto. Per sapere quando è finita: "Com’è andata la pubblicazione?".' };
+  updateProgress_(book);
+  return { ok: true, message: 'Pubblicazione avviata. Il sito si aggiorna tra qualche minuto. Per sapere quando è finita: "Com’è andata la pubblicazione?".' + after };
+}
+
+/** Every morning, when "Pubblicazione automatica" is on: publishes what changed, or says by email why it could not. */
+function autoPublish_(book) {
+  if (!settings_(book).autoPublish || !updateProgress_(book).changed) return;
+  const result = publish_(true);
+  if (result.ok) return;
+  const today = Utilities.formatDate(new Date(), TIME_ZONE, 'yyyyMMdd');
+  if (property_('PROBLEMS_MAILED') === today) return;
+  const subject = 'Il sito non è stato aggiornato' + (result.problems ? ': ' + (result.problems === 1 ? '1 cosa' : result.problems + ' cose') + ' da correggere' : '');
+  const text = ['La pubblicazione automatica di stamattina non è partita.', '', result.message, '', 'Dopo le correzioni si può usare "Pubblica sul sito", oppure aspettare domani mattina.'].join('\n');
+  sendMail_({
+    to: officeEmail_(), subject: subject, body: text + '\n\n' + book.getUrl(), name: 'Foglio Ascenso',
+    htmlBody: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;color:#14171f"><h2 style="margin:0 0 12px">' + esc_(subject) + '</h2><p style="white-space:pre-wrap">' + esc_(text) +
+      '</p><p><a href="' + esc_(book.getUrl()) + '">Apri il foglio</a></p></div>',
+  });
+  setProperty_('PROBLEMS_MAILED', today);
 }
 
 function publishState_() {
@@ -1351,11 +2304,12 @@ function alModifica(e) {
   const sheet = e.range.getSheet();
   const book = SpreadsheetApp.getActiveSpreadsheet();
   const name = sheet.getName();
-  if (name !== CONFIG.SHEET_REQUESTS && name !== TABS.variants.name) return;
+  if (name !== CONFIG.SHEET_REQUESTS && name !== TABS.variants.name) return siteEdit_(book, sheet, e.range);
   const cols = columns_(sheet);
   const touches = function (header) { return cols[header] >= e.range.getColumn() && cols[header] <= e.range.getLastColumn(); };
   const first = Math.max(2, e.range.getRow()), last = Math.min(e.range.getLastRow(), sheet.getLastRow());
   if (last < first) return;
+  if (name === TABS.variants.name && TABS.variants.columns.some(function (c) { return !c.auto && !c.stock && touches(c.header); })) markChanged_(book);
   try {
     if (name === CONFIG.SHEET_REQUESTS && touches('Stato')) {
       const messages = withLock_(function () {
@@ -1376,6 +2330,27 @@ function alModifica(e) {
     console.error(err);
     toast_(book, 'Non sono riuscito ad aggiornare la giacenza. Rimettere la voce di prima e riprovare tra un minuto.');
   }
+}
+
+/** A change typed in the other tabs: notes that it waits for a publication and keeps the state of the translations. */
+function siteEdit_(book, sheet, range) {
+  const name = sheet.getName();
+  const tabs = values_(TABS).concat(values_(SITE_TABS)).map(function (t) { return t.name; }).concat([COMPANY_TAB, SETTINGS_TAB]);
+  if (tabs.indexOf(name) < 0) return;
+  try {
+    if (name === SITE_TABS.translations.name) translationsEdited_(book, range);
+    if (name === SITE_TABS.texts.name) textsEdited_(book, range);
+    if (name === COMPANY_TAB || name === SETTINGS_TAB) writeRates_(book);
+    markChanged_(book);
+  } catch (err) {
+    console.error(err); // the next translation or publication works it out again
+  }
+}
+
+/** Quick note in "Inizio"; the exact comparison is made by the panel, the morning check and the publication. */
+function markChanged_(book) {
+  const cell = homeCell_(book, HOME_ROWS.changes);
+  if (cell && cell.getValue() !== 'sì') cell.setValue('sì');
 }
 
 function logManualEdit_(book, sheet, cols, row, oldValue) {
@@ -1601,8 +2576,14 @@ function checkStock_() {
 /** Installed trigger: every morning. */
 function controlloGiornaliero(e) {
   if (!fromTrigger_(e, 'controlloGiornaliero') || !isTriggerOwner_()) return;
-  checkStock_();
-  updateHome_(SpreadsheetApp.getActiveSpreadsheet());
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const errors = [];
+  // each step runs even if one before it failed
+  [checkStock_, function () { updateHome_(book); }, function () { refreshRates_(book); }, function () { translateTexts_(book, DAILY_TRANSLATE_MS); },
+    function () { autoPublish_(book); }, function () { updateProgress_(book); }].forEach(function (step) {
+    try { step(); } catch (err) { console.error(err); errors.push(err); }
+  });
+  if (errors.length) throw errors[0]; // so that Google tells the owner by email
 }
 
 function mailRestock_(book, list, already) {
@@ -1633,6 +2614,7 @@ function onOpen() {
     .addItem('Pubblica sul sito', 'menuPubblica')
     .addItem('Com’è andata la pubblicazione?', 'menuStato')
     .addItem('Controlla i dati', 'menuControlla')
+    .addItem('Traduci i testi nuovi', 'menuTraduci')
     .addSeparator()
     .addItem('Aggiorna giacenza', 'apriGiacenza')
     .addItem('Richieste da confermare', 'apriRichieste')
@@ -1643,6 +2625,7 @@ function onOpen() {
       .addItem('Prepara o ripara il foglio', 'menuConfigura')
       .addItem('Importa i dati dal sito', 'importaDalSito')
       .addItem('Copia le immagini del sito in Drive', 'copiaImmaginiDalSito')
+      .addItem('Aggiorna i cambi', 'menuCambi')
       .addItem('Riempi i codici senza giacenza con giacenze di PROVA', 'giacenzeDiProva')
       .addItem('Sposta i controlli automatici su questo account', 'menuAutomazioni'))
     .addToUi();
@@ -1652,7 +2635,20 @@ function menuPubblica() { guard_(); const r = publish_(); return tell_(r.ok ? 'P
 function menuStato() { guard_(); return tell_('Pubblicazione', publishState_()); }
 function menuControlla() { guard_(); return tell_('Controllo dei dati', checkText_()); }
 function menuScorte() { guard_(); return tell_('Controllo delle scorte', checkStock_()); }
-function menuConfigura() { guard_(); return tell_('Foglio pronto', configura()); }
+function menuTraduci() { guard_(); return tell_('Traduzioni', translateNow_().message); }
+function menuCambi() { guard_(); return tell_('Cambi', refreshRates_(SpreadsheetApp.getActiveSpreadsheet())); }
+
+/** Prepares the sheet, then offers to fill the tabs that are still empty. */
+function menuConfigura() {
+  guard_();
+  const message = configura();
+  const book = SpreadsheetApp.getActiveSpreadsheet(), empty = emptySections_(book);
+  if (!empty.length) return tell_('Foglio pronto', message);
+  const ui = SpreadsheetApp.getUi();
+  const answer = ui.alert('Foglio pronto', 'Queste schede sono ancora vuote: ' + sectionNames_(empty) + '.\n\nRiempirle adesso con i dati del sito? Le altre schede non cambiano.', ui.ButtonSet.YES_NO);
+  return answer === ui.Button.YES ? importFromSite_(book, false) : message;
+}
+
 function menuAutomazioni() { guard_(); return tell_('Controlli automatici', installTriggers_(true)); }
 function apriPannello() { guard_(); showPanel_('home'); }
 function apriGiacenza() { guard_(); showPanel_('stock'); }
@@ -1699,7 +2695,8 @@ function pannello(action, input) {
   switch (action) {
     case 'home': return home_();
     case 'state': return { ok: true, message: publishState_() };
-    case 'publish': return publish_();
+    case 'publish': return withHome_(publish_());
+    case 'translate': return withHome_(translateNow_());
     case 'check': return { ok: true, message: checkText_() };
     case 'search': return searchCodes_(input);
     case 'move': return recordMove_(input);
@@ -1712,7 +2709,14 @@ function pannello(action, input) {
 function home_() {
   const book = SpreadsheetApp.getActiveSpreadsheet();
   const value = function (label) { const cell = homeCell_(book, label); return cell ? String(cell.getValue()) : '-'; };
-  return { ok: true, published: value(HOME_ROWS.published), low: value(HOME_ROWS.low), requests: openRequests_(book).length };
+  const progress = updateProgress_(book);
+  return { ok: true, published: value(HOME_ROWS.published), changed: progress.changed, waiting: progress.waiting, low: value(HOME_ROWS.low), requests: openRequests_(book).length };
+}
+
+/** An answer with the fresh figures for the top of the panel; without them if they cannot be read. */
+function withHome_(result) {
+  try { result.home = home_(); } catch (err) { console.error(err); }
+  return result;
 }
 
 /** Codes whose number, product, description or sizes contain every word typed. */
@@ -1808,19 +2812,21 @@ function ask(action, input, done, failed) {
   if (busy) return;
   lock(true); say('Un momento…');
   google.script.run
-    .withSuccessHandler(function (r) { lock(false); say(r.message); done && done(r); })
+    .withSuccessHandler(function (r) { lock(false); say(r.message); if (r.home) facts(r.home); done && done(r); })
     .withFailureHandler(function (e) {
       lock(false);
       say(/Non autorizzato/.test(e && e.message) ? e.message : failed || 'Qualcosa non ha funzionato. Riprovare tra un minuto; se succede ancora, avvisare chi segue il sito.');
     }).pannello(action, input === undefined ? null : input);
 }
+function facts(r) {
+  $('facts').textContent = 'Ultima pubblicazione: ' + r.published + '\\nModifiche da pubblicare: ' + (r.changed ? 'sì' : 'no') + ' · Testi da tradurre: ' + r.waiting +
+    '\\nCodici da riordinare: ' + r.low + '\\nRichieste da confermare: ' + r.requests;
+}
 function show(view, keep) {
   ['home', 'stock', 'requests', 'help'].forEach(function (v) { $(v).hidden = v !== view; });
   $('back').hidden = view === 'home';
   if (!keep) say('');
-  if (view === 'home' && !keep) ask('home', null, function (r) {
-    $('facts').textContent = 'Ultima pubblicazione: ' + r.published + '\\nCodici da riordinare: ' + r.low + '\\nRichieste da confermare: ' + r.requests;
-  });
+  if (view === 'home' && !keep) ask('home', null, facts);
   if (view === 'requests') ask('requests', null, list);
   if (view === 'stock') { $('move').hidden = true; $('found').textContent = ''; }
 }
@@ -1877,7 +2883,7 @@ function panelHtml_(view) {
     '<section id="home" hidden><h1>Ascenso</h1><p id="facts" style="white-space:pre-line"></p>' +
     '<button type="button" data-view="requests">Richieste da confermare</button><button type="button" data-view="stock">Aggiorna giacenza</button>' +
     '<button type="button" data-do="check">Controlla i dati</button><button type="button" data-do="publish" class="main">Pubblica sul sito</button>' +
-    '<button type="button" data-do="state">Com’è andata la pubblicazione?</button><button type="button" data-view="help">Istruzioni</button></section>' +
+    '<button type="button" data-do="state">Com’è andata la pubblicazione?</button><button type="button" data-do="translate">Traduci i testi nuovi</button><button type="button" data-view="help">Istruzioni</button></section>' +
     '<section id="stock" hidden><h1>Aggiorna giacenza</h1><form id="find"><label for="q">Codice o nome del prodotto</label><input type="text" id="q" autocomplete="off" autocapitalize="off"><button>Cerca</button></form><div id="found"></div>' +
     '<form id="move" hidden><h2 id="which"></h2><p id="now"></p><fieldset><legend>Che cosa è successo?</legend>' +
     '<label class="pick"><input type="radio" name="kind" value="carico" checked>È arrivata merce (aggiungi)</label>' +

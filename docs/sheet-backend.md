@@ -21,6 +21,11 @@ Tabs, all in Italian, each column explained in a note on its header:
 | `Impostazioni` | Test data yes/no, minimum order, currency markup, shipping settings, images folder |
 | `Richieste`, `Righe` | Incoming requests and their lines, now with a `Stato` column |
 | `Movimenti` | Log of every stock change |
+| `Azienda` | Company name, address, phone, VAT number; which currencies the site offers; which picture kind shows first |
+| `Testi` | Every interface and page text in the six languages, grouped by page (company, dealers, terms, privacy …) |
+| `Traduzioni` | Translations of product and guide text, each marked `Automatica`, `Rivista` or `Non usata` |
+| `Guida elastomeri`, `Materiali`, `Testimonianze` | The chemical resistance table, the material property tables, customer quotes |
+| `Cambi` | For information: the European Central Bank rate of each currency, with and without the markup, refreshed daily |
 
 Actions, from the `Ascenso` menu, the side panel (`Ascenso > Apri il pannello`) or the phone panel:
 
@@ -31,6 +36,18 @@ Actions, from the `Ascenso` menu, the side panel (`Ascenso > Apri il pannello`) 
   `Annullata` afterwards puts them back. An incoming request never changes stock, because anyone can send one.
 - **Restock email**: every morning the script lists the codes at or below their minimum, and those that recent
   confirmed orders would exhaust before a reorder arrives. A code is not repeated within 7 days unless its stock changed.
+
+- **Translations are automatic.** Before each publish, every night, and from "Traduci i testi nuovi", Italian text
+  that is new or changed is machine-translated into the other five languages (Google's translator, built into Apps
+  Script). A translation someone has typed is never overwritten in `Traduzioni`; in `Testi` a changed Italian text is
+  translated again, legal pages included, and the row is flagged. Placeholders like `{year}` and the brand names must
+  come back unchanged, or the result is discarded and reported. A failed translation never stops a publish: the site
+  shows English, then Italian.
+- **Automatic publishing**, off by default (`Impostazioni > Pubblicazione automatica`): at night the sheet publishes by
+  itself when something changed and the checks pass; if they fail it emails the office the problems instead.
+- **The repository follows the sheet.** After each publish the deploy commits the sheet's data back to `main` (author
+  `github-actions[bot]`, message `Sheet data … [skip ci]`), so the files here are a current copy and their history is
+  the undo log. Pull before working on the repository.
 
 The sheet itself stays private. The site reads only what it shows: `?q=stock` gives codes, pieces and lead days.
 
@@ -58,7 +75,9 @@ deployment that asks for a Google sign-in and opens only for the sheet's owner a
    "Cartella immagini" empty it creates the folder "Immagini sito Ascenso" next to the sheet. It skips files already
    there, so if it stops for time (about 70 files), run it again. From then on a picture is changed in Drive: put the
    new file in the folder, type its name in the product's `Foto` or `Disegno` cell, publish. A file with `draft` in
-   its name shows the "draft" badge.
+   its name shows the "draft" badge. When the copy finishes without errors it sets `Immagini solo dal foglio` to Sì:
+   from then on the site shows only the pictures named in the sheet, and emptying a cell removes that picture.
+   While it is No, pictures named in the sheet replace the site's and the others stay.
 7. For a demo, `Manutenzione > Riempi i codici senza giacenza con giacenze di PROVA` gives every code without a stock
    figure an invented one, with a minimum of 5 and 10 days to reorder (only while "Dati di prova" is Sì).
 
@@ -71,6 +90,12 @@ deployment that asks for a Google sign-in and opens only for the sheet's owner a
 4. iPhone: Safari > Share > Add to Home Screen. Android: Chrome menu > Add to Home screen.
 
 After any later change to the script, both deployments need a new version.
+
+**Updating a sheet set up with an earlier version** (for the tabs added later): deploy the site first, paste the new
+`Code.gs`, run `configura`, publish a new version on both deployments, then `Ascenso > Manutenzione > Importa i dati
+dal sito` and answer **No**: that fills only the tabs that are still empty and leaves the others alone. The same
+import, answered No, adds the `Testi` rows for interface texts added later in the site's code; until then a publish
+stops with a message naming the missing keys.
 
 **To test on Google first:** the panel URL from a plain Gmail account and from a Workspace account; an account that
 is not an editor (must be refused); the public URL with `?q=panel` in a private window (must show the refusal text);
@@ -85,19 +110,26 @@ one publish; one confirm and cancel; the restock email; a picture from the Drive
 - The reverse is `/data/seed.json`, built with the site, which "Importa i dati dal sito" reads.
 - The shapes are fixed in [sheet-contract.md](sheet-contract.md).
 - **Once the office uses the sheet, edit there, not in the repository files**: each build replaces them with the
-  sheet's data. The workflows do not commit the result. Run `npm run sheet:pull` and commit now and then to keep the
-  repository's copy current.
+  sheet's data, and the Pages deploy commits that data back. This now covers the interface text
+  (`src/i18n/ui/*.json`), the translation files, `site.json`'s company details, the elastomer guide, the material
+  tables and the customer quotes. A new interface text added in code must also reach the sheet (see "Updating" above).
 - Quantity discounts: `src/lib/pricing.ts` (rule in the contract). Live stock: `src/scripts/stock.ts`.
 
 ## Limits to know
 
 - Stock on the site can be about a minute old.
 - The forecast reads too optimistic for the first 90 days, while there is little order history.
-- The pull refuses a sheet that removes more than a quarter of the products or codes compared with the repository's
-  copy (a half-filled sheet looks like that). After real removals, pull and commit, or run it with `--allow-shrink`.
-- A picture taken out of the sheet stays on the site until its file is deleted from the repository.
-- Changed Italian text falls back to English, then Italian, in the other languages until the translation files are
-  updated (`npm run i18n:check`).
+- The pull refuses a sheet that removes more than a quarter of the products, codes, interface texts or guide rows
+  compared with the repository's copy (a half-filled sheet looks like that). For a real removal of that size run it
+  by hand with `--allow-shrink` and commit.
+- Machine translations go online without a person reading them. `Traduzioni > Stato` shows which ones are still
+  `Automatica`. Ground rule 3 asks for unverified translations to be visibly draft: the draft banner covers the review
+  site, and this needs a decision before the public launch.
+- The number of sections on a page is fixed by its template: the texts can be changed, not added or removed.
+- A picture replaced in Drive under the same file name is not noticed: give the new file a new name.
+- A publish whose build fails on GitHub still counts as published for the automatic publishing, which does not try
+  again until something else changes. "Com'è andata la pubblicazione?" shows the failure.
+- Exchange rates on the site are those of the last publish; `Cambi` shows today's.
 - The confirmation of a contact message now repeats the visitor's own text to the address they typed. Someone could
   use the form to send text to a stranger from the office address; only the spam checks and Google's daily mail limit
   stand in the way. Set `SEND_CUSTOMER_COPY: false` in `CONFIG` if that becomes a problem.

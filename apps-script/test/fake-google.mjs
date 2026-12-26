@@ -1,6 +1,7 @@
 // in-memory stand-in for the google services used by Code.gs. only what the script calls exists here, so a
 // misspelt method fails; cells convert text like the real sheet does ("010305" becomes 10305 unless the cell is "@").
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 
 const CODE = readFileSync(new URL('../Code.gs', import.meta.url), 'utf8');
@@ -63,7 +64,19 @@ class Sheet {
   getLastColumn() { return this.edge(1); }
   getMaxRows() { return this.maxRows; }
   getMaxColumns() { return this.maxCols; }
-  insertRowsAfter(_, n) { this.maxRows += n; return this; }
+  insertRowsAfter(after, n) {
+    if (after < this.maxRows) this.shift((row) => (row > after ? row + n : row));
+    this.maxRows += n;
+    return this;
+  }
+  deleteRow(gone) { this.shift((row) => (row === gone ? null : row > gone ? row - 1 : row)); this.maxRows--; return this; }
+  shift(to) {
+    for (const map of ['cells', 'formats', 'notes', 'rules']) {
+      const moved = new Map();
+      for (const [key, v] of this[map]) { const [row, col] = key.split(',').map(Number), r = to(row); if (r !== null) moved.set(`${r},${col}`, v); }
+      this[map] = moved;
+    }
+  }
   insertColumnsAfter(_, n) { this.maxCols += n; return this; }
   getRange(...a) { return new Range(this, ...a); }
   getProtections() { return this.protections; }
@@ -76,6 +89,20 @@ export function makeWorld({ sender = 'owner@example.com', runner = 'owner@exampl
     active: sender, runner, canOpen: true, uiOpen: true, answer: 'YES', now: Date.parse('2027-01-10T09:00:00Z'),
     sheets: [], props: {}, cache: new Map(), mails: [], fetches: [], alerts: [], toasts: [], triggers: [], sidebars: [], logs: [], locked: false, files: [], created: [], menu: [],
     respond: () => ({ code: 404, body: '' }),
+    // LanguageApp: "[en] text", paragraph by paragraph in html. translate = 'lose' changes braces and brand names, 'throw' fails,
+    // or a function (html, lang) of the test; each call takes translateMs
+    translate: 'ok', translateMs: 0, translated: [],
+  };
+  const languageApp = {
+    translate: (text, from, to, options = {}) => {
+      if (typeof text !== 'string' || from !== 'it' || !['en', 'fr', 'de', 'es', 'ko'].includes(to) || !['text', 'html', undefined].includes(options.contentType)) throw new Error('Invalid argument');
+      w.translated.push({ text, to });
+      w.now += w.translateMs;
+      if (w.translate === 'throw') throw new Error('Service invoked too many times for one day: translate.');
+      if (typeof w.translate === 'function') return w.translate(text, to);
+      const out = text.includes('<p id=') ? text.replace(/(<p id="t\d+">)/g, `$1[${to}] `) : `[${to}] ${text}`;
+      return w.translate === 'lose' ? out.replace(/\{\w+\}/g, '{ anno }').replace(/Haurio/g, 'Aurio') : out.replace(/'/g, '&#39;');
+    },
   };
   const user = (email) => ({ getEmail: () => email });
   // one Drive folder: w.files are its files; w.created counts folders made by the script
@@ -116,9 +143,10 @@ export function makeWorld({ sender = 'owner@example.com', runner = 'owner@exampl
       getUi: () => { if (!w.uiOpen) throw new Error('no ui'); return ui; }, flush: () => {}, newDataValidation: rule, newConditionalFormatRule: format, ProtectionType: { RANGE: 'RANGE' },
     },
     Session: { getActiveUser: () => user(w.active), getEffectiveUser: () => user(w.runner) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => w.props[k] ?? null, setProperty: (k, v) => { w.props[k] = v; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => w.props[k] ?? null, setProperty: (k, v) => { if (typeof v !== 'string' || Buffer.byteLength(v) > 9 * 1024) throw new Error('bad property value'); w.props[k] = v; } }) },
     CacheService: { getScriptCache: () => ({ get: (k) => w.cache.get(k) ?? null, put: (k, v) => { w.cache.set(k, v); }, remove: (k) => { w.cache.delete(k); } }) },
     LockService: { getScriptLock: () => ({ waitLock: () => { if (w.locked) throw new Error('nested lock'); w.locked = true; }, releaseLock: () => { w.locked = false; } }) },
+    LanguageApp: languageApp,
     MailApp: { sendEmail: (m) => { w.mails.push(m); } },
     // w.aliases: the account's "Send mail as" addresses; w.gmailDown makes the Gmail service throw
     GmailApp: {
@@ -140,6 +168,9 @@ export function makeWorld({ sender = 'owner@example.com', runner = 'owner@exampl
     Utilities: {
       formatDate: (d, _tz, f) => { const iso = new RealDate(d.getTime()).toISOString(); return f === 'yyyyMMdd' ? iso.slice(0, 10).replaceAll('-', '') : iso.slice(0, 16).replace('T', ' '); },
       base64Encode: (b) => Buffer.from(b).toString('base64'),
+      sleep: (ms) => { w.now += ms; },
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+      computeDigest: (algorithm, text, charset) => [...new Int8Array(createHash(algorithm).update(text, charset).digest())],
       newBlob: (bytes, type, name) => ({ bytes, type, name }),
     },
   });

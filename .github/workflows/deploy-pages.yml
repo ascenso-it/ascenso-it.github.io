@@ -19,6 +19,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # as above, plus contents: write for the step that commits the sheet's data back (the deploy job cannot write)
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
     env:
       # Repository variables (Settings > Secrets and variables > Actions > Variables). All optional.
       SITE_URL: ${{ vars.SITE_URL }}
@@ -28,6 +33,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false # the installed packages do not get the write token; the commit step passes its own
       - name: Node, for the scripts that run before the build
         uses: actions/setup-node@v6
         with:
@@ -36,8 +43,36 @@ jobs:
       # so that a publish shows as failed instead of quietly putting old data online.
       - name: Fetch the catalogue data from the Google Sheet
         run: node scripts/sheet-pull.mjs
+      # Keeps the repository's copy in step with the sheet, so that its history is the undo log. Right after the pull,
+      # so that nothing else (rates, build output) can get into the commit; only the paths the pull writes are added.
+      # - Only on main of this repository: never for a pull request, a fork or another branch.
+      # - No second run: pushes made with GITHUB_TOKEN start no workflows, and the message says [skip ci] too.
+      # - Never fails the deploy: if main has moved on, the push is refused, a warning is logged and the build goes on
+      #   with the pulled data; the next run pulls again and commits then. This workflow is the only one that commits.
+      - name: Commit the sheet's data to the repository
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !github.event.repository.fork
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A -- \
+            src/content/products src/assets/products \
+            src/data/variants.csv src/data/pricing.json src/data/shipping.json src/data/site.json \
+            src/data/elastomer-guide.csv src/data/materials.json src/data/testimonials.json \
+            src/i18n/ui src/i18n/catalog src/i18n/guide
+          if git diff --cached --quiet; then
+            echo "the repository already matches the sheet"
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Sheet data $(date -u +%Y-%m-%dT%H:%M:%SZ) [skip ci]"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:main ||
+            echo "::warning::sheet data not committed (main has moved, or pushing is not allowed); the site is still built with it"
       - name: Fonts for the Korean PDF catalogue (the print step uses the fonts installed on this machine)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      # after the pull, so that a currency added in the sheet is fetched in the same run
       - name: Refresh exchange rates (keeps the committed ones if the ECB feed is unreachable)
         run: node scripts/update-rates.mjs || echo "rates not refreshed"
       - name: Install, build (npm run build) and upload

@@ -52,9 +52,12 @@ the "Download PDF" links in `npm run dev` open the print layout (`/print/it/`, `
 
 Content and presentation are separate on purpose: editing a YAML, CSV or JSON file never requires touching a template.
 
-**The office can edit most of this in a Google Sheet instead** (products, codes, prices, discounts, stock, shipping,
-pictures), with a publish button: [docs/sheet-backend.md](docs/sheet-backend.md). Built, not yet run on Google. Once the
-sheet is in use, each build takes that data from the sheet and the files here become its copy.
+**The office can edit the content rows of this table in a Google Sheet instead** (not the languages, the look, the
+templates, the scripts or the home page graphics): products, codes, prices,
+discounts, stock, shipping, product pictures, company details, every interface and page text, translations, the
+guide, the material tables and customer quotes, with a publish button and automatic translation:
+[docs/sheet-backend.md](docs/sheet-backend.md). Built, not yet run on Google. Once the sheet is in use, each build takes
+that data from the sheet, the files here become its copy, and the deploy commits them back: pull before editing.
 
 ## Ground rules
 
@@ -298,7 +301,7 @@ Last full local pass: 25 Dec 2026, on a fresh copy installed with `npm ci`.
 - **GitHub Pages:** `deploy-pages.yml` has run on GitHub (26 Dec 2026); every page in the sitemap loads on the live site.
 - **Order requests on Google:** an order and a contact message sent from the live site reached the first version of
   `Code.gs`, filled the Google Sheet and were confirmed by email (26 Dec 2026).
-- **Sheet back end, locally only (26 Dec 2026):** `npm test` (80 tests: discount rule, sheet pull including refusals
+- **Sheet back end, locally only (26 Dec 2026):** `npm test` (126 tests: discount rule, sheet pull including refusals
   and pictures, and the extended `Code.gs` on a stand-in for Google's services); type check, build and translation
   check with it in place; `/data/seed.json` pulled back through `sheet-pull.mjs` changes two number formats and nothing
   else; discounts, currency markup and stock wording checked in a headless browser at desktop and phone width against

@@ -49,9 +49,33 @@ export function exportFromRepo(root = REPO) {
   };
 }
 
+const LOCALES = ['it', 'en', 'fr', 'de', 'es', 'ko'];
+const readI18n = (root, dir, l) => JSON.parse(readFileSync(join(root, 'src/i18n', dir, `${l}.json`), 'utf8'));
+const flat = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? flat(v, `${p}${k}.`) : [[`${p}${k}`, v]]));
+
+/** the optional sections of the export, from the repo's files */
+export function sectionsFromRepo(root = REPO) {
+  const { orders, units, currency, images, ...company } = readData(root, 'site.json');
+  const set = (dir) => Object.fromEntries(LOCALES.slice(1).map((l) => [l, readI18n(root, dir, l)]));
+  const [head, ...lines] = readFileSync(join(root, 'src/data/elastomer-guide.csv'), 'utf8').split('\n').filter(Boolean);
+  return {
+    site: { ...company, imagesDefault: images.default, currencies: currency.available },
+    ui: Object.fromEntries(LOCALES.map((l) => [l, Object.fromEntries(flat(readI18n(root, 'ui', l)))])),
+    translations: { catalog: set('catalog'), guide: set('guide') },
+    guide: lines.map((l) => Object.fromEntries(l.split(';').map((c, i) => [head.split(';')[i], c]))),
+    materials: readData(root, 'materials.json'),
+    testimonials: readData(root, 'testimonials.json'),
+  };
+}
+
+export const SECTION_FILES = [
+  'src/data/site.json', 'src/data/elastomer-guide.csv', 'src/data/materials.json', 'src/data/testimonials.json',
+  ...['ui', 'catalog', 'guide'].flatMap((dir) => LOCALES.filter((l) => dir === 'ui' || l !== 'it').map((l) => `src/i18n/${dir}/${l}.json`)),
+];
+
 /** copies the data files (not the images) into an empty root */
 export function seedRoot(root) {
-  for (const p of ['src/data/variants.csv', 'src/data/pricing.json', 'src/data/shipping.json', 'src/content/products']) {
+  for (const p of ['src/data/variants.csv', 'src/data/pricing.json', 'src/data/shipping.json', 'src/content/products', ...SECTION_FILES]) {
     mkdirSync(dirname(join(root, p)), { recursive: true });
     cpSync(join(REPO, p), join(root, p), { recursive: true });
   }

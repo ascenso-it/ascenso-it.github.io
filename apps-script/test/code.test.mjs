@@ -56,12 +56,12 @@ test('configura twice changes nothing the second time', () => {
   assert.deepEqual(w.sheets.map((s) => s.conditional.length), rules);
   assert.equal(w.triggers.length, 2);
   assert.ok(w.sheets.every((s) => s.protections.every((p) => p.warningOnly)));
-  assert.deepEqual(w.sheets.map((s) => s.name).sort(), ['Codici', 'Impostazioni', 'Inizio', 'Movimenti', 'Paesi', 'Prodotti', 'Richieste', 'Righe', 'Sconti', 'Spedizioni']);
+  assert.deepEqual(w.sheets.map((s) => s.name).sort(), ['Azienda', 'Cambi', 'Codici', 'Guida elastomeri', 'Impostazioni', 'Inizio', 'Materiali', 'Movimenti', 'Paesi', 'Prodotti', 'Richieste', 'Righe', 'Sconti', 'Spedizioni', 'Testi', 'Testimonianze', 'Traduzioni']);
 });
 
 test('every header cell has a note', () => {
   const w = ready();
-  for (const name of ['Prodotti', 'Codici', 'Sconti', 'Spedizioni', 'Paesi', 'Impostazioni', 'Movimenti']) {
+  for (const name of ['Prodotti', 'Codici', 'Sconti', 'Spedizioni', 'Paesi', 'Impostazioni', 'Movimenti', 'Azienda', 'Testi', 'Traduzioni', 'Guida elastomeri', 'Materiali', 'Testimonianze', 'Cambi']) {
     const s = w.sheet(name);
     for (let c = 1; c <= s.getLastColumn(); c++) assert.ok(s.notes.get(`1,${c}`), `${name} column ${c}`);
   }
@@ -520,6 +520,9 @@ test('pictures: copied from the site into Drive once, named in the sheet, then s
   };
   w.g.copiaImmaginiDalSito();
   assert.deepEqual(w.created, ['Immagini sito Ascenso']);
+  const fromSheet = () => w.cell('Impostazioni', w.rowOf('Impostazioni', 'Voce', 'Immagini solo dal foglio'), 'Valore');
+  assert.equal(fromSheet(), 'No'); // one picture failed: the site keeps its own pictures
+  assert.equal(w.get({ q: 'export' }).imagesManaged, false);
   assert.match(String(w.cell('Impostazioni', w.rowOf('Impostazioni', 'Voce', 'Cartella immagini'), 'Valore')), /folders\/folder12345/);
   assert.deepEqual(w.files.map((f) => [f.getName(), f.getMimeType()]).sort(), [['tappo-b.illustration.draft.jpg', 'image/jpeg'], ['tubo-a.photo.draft.jpg', 'image/jpeg'], ['tubo-a.photo.png', 'image/png']]);
   const fetched = w.fetches.map((x) => x.url).filter((u) => u.includes('raw.githubusercontent.com'));
@@ -537,4 +540,15 @@ test('pictures: copied from the site into Drive once, named in the sheet, then s
   assert.equal(w.fetches.filter((x) => x.url.includes('raw.githubusercontent.com')).length - fetched.length, 1);
   assert.ok(w.fetches.length > calls);
   assert.equal(w.cell('Prodotti', row('tubo-a'), 'Foto'), 'mia-foto.jpg');
+});
+
+test('pictures: a complete copy makes the sheet the only source of pictures', () => {
+  const w = ready();
+  const pictures = [{ slug: 'tubo-a', kind: 'photo', draft: true, name: 'tubo-a.photo.draft.jpg' }, { slug: 'tappo-b', kind: 'illustration', draft: true, name: 'tappo-b.illustration.draft.jpg' }];
+  w.respond = (url) => (url.endsWith('/data/seed.json') ? { code: 200, body: JSON.stringify({ ...SEED, pictures }) } : { code: 200, body: '', bytes: [1, 2, 3] });
+  assert.equal(w.get({ q: 'export' }).imagesManaged, false);
+  w.g.copiaImmaginiDalSito();
+  assert.equal(w.cell('Impostazioni', w.rowOf('Impostazioni', 'Voce', 'Immagini solo dal foglio'), 'Valore'), 'Sì');
+  const out = w.get({ q: 'export' });
+  assert.deepEqual([out.imagesManaged, out.images.length], [true, 2]);
 });
