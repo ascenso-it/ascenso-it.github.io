@@ -273,8 +273,10 @@ Last full local pass: 25 Dec 2026, on a fresh copy installed with `npm ci`.
   sitemap of the indexable pages only.
 - **Image script:** `images:generate` was tested against a mock and has run against the live Gemini API.
 - **Exchange rates:** `scripts/update-rates.mjs` has run against the live ECB feed (26 Dec 2026).
-- **Not tested yet:** `Code.gs` on Google's real runtime, both deploy workflows on GitHub and the Cloudflare deployment.
-  Treat their first runs as tests and read the logs.
+- **GitHub Pages:** `deploy-pages.yml` has run on GitHub (26 Dec 2026); every page in the sitemap loads on the live site.
+- **Order requests on Google:** an order sent from the live site reached the deployed `Code.gs` and filled both tabs of
+  the Google Sheet (26 Dec 2026). The contact form has not been tried there yet.
+- **Not tested yet:** the Cloudflare workflow and deployment. Treat the first run as a test and read the logs.
 
 ## Known gaps
 

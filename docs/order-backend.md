@@ -8,7 +8,8 @@ Google Sheet in the company's Google account. For each request the script:
    as reply-to, so answering the email answers the customer;
 3. sends the customer a short confirmation in the language of the page they used.
 
-This was tested on a local stand-in for Google's services, not on Google itself: follow the test in step 6.
+The script is deployed on Google, and an order sent from the live site filled both tabs (26 Dec 2026). After any change
+to the script or its URL, repeat the test in step 7.
 
 ## Setup (about 10 minutes)
 
@@ -20,10 +21,23 @@ This was tested on a local stand-in for Google's services, not on Google itself:
 4. Choose the function `testEmail` in the toolbar and press Run. Google asks for permission (to edit this
    spreadsheet and send email as you): accept. A sample request email should arrive.
 5. Deploy > New deployment > type **Web app**. Execute as: **Me**. Who has access: **Anyone**. Deploy and copy the
-   web app URL (it ends in `/exec`).
+   web app URL (it ends in `/exec`). The current one, public by nature:
+
+   ```
+   https://script.google.com/macros/s/AKfycbzWBIO-xVy_B89yoUtY41mB0cAYr5LHvTbwe8v_W4EmfdfGBcKSZwjjUfiAZKof8yih2w/exec
+   ```
+
+   Opening it in a browser should show `{"ok":true,"service":"ascenso-requests"}`.
 6. Give the URL to the site, either as the repository variable `PUBLIC_ORDER_ENDPOINT` (Settings > Secrets and
-   variables > Actions > Variables) or in `src/data/site.json` under `orders.endpoint`, then deploy the site.
-   Open the site, add an item, send a request with your own email: check the sheet, the office email and the copy.
+   variables > Actions > Variables) or in `src/data/site.json` under `orders.endpoint`.
+   **Then rebuild the site**: the URL is written into the pages at build time, so saving the variable changes nothing
+   by itself. Actions > Deploy to GitHub Pages > Run workflow, or `gh workflow run deploy-pages.yml`.
+7. When the deploy has finished, reload the order page, add an item and send a request with your own email: check the
+   sheet, the office email and the copy. The office email goes to `commerciale@ascenso.it` unless step 3 changed it.
+
+**"Send the request" does nothing?** If the order page says "Automatic sending is not active yet", that build has no
+URL: the button tries to open the visitor's mail program instead, and nothing visible happens when none is set up.
+Run the deploy in step 6 and reload the page.
 
 To change the script later: edit, then Deploy > Manage deployments > pencil > Version: New version > Deploy.
 That keeps the same URL. ("New deployment" would create a different URL.)

@@ -1,7 +1,7 @@
 # Hosting: GitHub Pages for review, Cloudflare for the public site
 
-Checked against the providers' documentation on 24 Dec 2026 (links at the end). Neither workflow has been run yet:
-treat the first run of each as a test.
+Checked against the providers' documentation on 24 Dec 2026 (links at the end). The GitHub Pages
+workflow has run (26 Dec 2026); the Cloudflare one has not, so treat its first run as a test.
 
 The two workflow files are in `.github/workflows/`.
 
