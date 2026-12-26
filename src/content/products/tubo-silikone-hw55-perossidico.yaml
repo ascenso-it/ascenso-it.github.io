@@ -1,0 +1,15 @@
+family: tubing
+order: 80
+name: "Tubo Silikone HW/55® perossidico"
+summary: "Tubo in silicone trasparente con superficie liscia, catalizzato al perossido. Sterilizzabile, adatto per pompe peristaltiche. Particolarmente resistente ad aria calda, agenti atmosferici, ozono, oli animali e vegetali, liquidi fisiologici, alcoli e glicoli; ottima resistenza ai raggi UV."
+material: "Silicone perossidico"
+use: "Pompe peristaltiche, travaso e vuoto."
+temperature:
+  min: -60
+  max: 180
+features:
+  - "Omologato al D.M. 21/3/73 e alle norme FDA § 177.2600"
+  - "Punte di temperatura fino a 250 °C"
+  - "Rotoli da 25 m circa"
+todo:
+  - "Il codice 308306 (3x6) è riportato come sul sito attuale: probabile refuso per 380306, da verificare."

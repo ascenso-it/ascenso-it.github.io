@@ -1,0 +1,35 @@
+---
+// Layout of the printable catalogue (one long page per language, turned into a PDF by scripts/build-pdf.mjs).
+import '@fontsource/ibm-plex-sans/latin-400.css';
+import '@fontsource/ibm-plex-sans/latin-ext-400.css';
+import '@fontsource/ibm-plex-sans/latin-500.css';
+import '@fontsource/ibm-plex-sans/latin-ext-500.css';
+import '@fontsource/ibm-plex-sans/latin-600.css';
+import '@fontsource/ibm-plex-sans/latin-ext-600.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
+import '../styles/print.css';
+import type { Locale } from '../i18n';
+interface Props { locale: Locale; title: string }
+const { locale, title } = Astro.props;
+---
+<!doctype html>
+<html lang={locale} data-units="metric">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <slot />
+    <script is:inline>
+      // ?units=imperial prints the inch / °F edition.
+      (function () {
+        if (new URLSearchParams(location.search).get('units') !== 'imperial') return;
+        document.documentElement.dataset.units = 'imperial';
+        document.querySelectorAll('.u').forEach(function (el) { if (el.dataset.i !== undefined) el.textContent = el.dataset.i; });
+      })();
+    </script>
+  </body>
+</html>

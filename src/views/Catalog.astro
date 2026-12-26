@@ -1,0 +1,89 @@
+---
+import { Image } from 'astro:assets';
+import { images } from '../lib/images';
+import siteData from '../data/site.json';
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import M from '../components/M.astro';
+import { getCatalog, families } from '../lib/catalog';
+import { t, tr, href, pdfHref, type Locale } from '../i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const catalog = await getCatalog();
+const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Small picture beside each product name: the visitor's default kind if there is one, else the other.
+const thumb = (slug: string) => { const pics = images('products', slug); return pics[siteData.images.default as 'photo' | 'illustration'] ?? pics.photo ?? pics.illustration; };
+---
+<Base locale={locale} page="catalog" title={t(locale, 'catalog.title')} description={t(locale, 'catalog.sub')}>
+  <div class="wrap page-head">
+    <h1>{t(locale, 'catalog.title')}</h1>
+    <p class="lead">{t(locale, 'catalog.sub')}</p>
+  </div>
+  <div class="wrap layout" data-filter>
+    <div>
+      <div class="tools-row">
+        <div class="field">
+          <label for="q">{t(locale, 'catalog.search')}</label>
+          <input id="q" type="search" placeholder={t(locale, 'catalog.searchPh')} data-filter-input autocomplete="off" />
+        </div>
+        <div class="chips" role="group" aria-label={t(locale, 'catalog.filter')}>
+          <button type="button" class="chip" data-filter-family="" aria-pressed="true">{t(locale, 'family.all')}</button>
+          {families.map((f) => (
+            <button type="button" class="chip" data-filter-family={f} aria-pressed="false"><Icon name={f} size={16} /> {t(locale, `family.${f}`)}</button>
+          ))}
+        </div>
+      </div>
+      <p class="count" data-filter-count data-template={t(locale, 'catalog.count')} aria-live="polite">{t(locale, 'catalog.count', { n: catalog.length })}</p>
+      <div class="table-scroll">
+        <table class="cat-table">
+          <thead>
+            <tr><th>{t(locale, 'catalog.thProduct')}</th><th>{t(locale, 'catalog.thMaterial')}</th><th>{t(locale, 'catalog.thUse')}</th><th class="num">{t(locale, 'catalog.thCodes')}</th></tr>
+          </thead>
+          <tbody>
+            {catalog.map((p) => {
+              const d = p.data;
+              const text = norm([d.name, tr(locale, d.name), tr(locale, d.material), tr(locale, d.use), tr(locale, d.summary), t(locale, `family.${d.family}`), ...p.variants.map((v) => v.code)].join(' '));
+              return (
+                <tr data-family={d.family} data-text={text} data-href={href(locale, 'product', p.slug)}>
+                  <td>
+                    <div class="cat-name">
+                      <span class="thumb">{thumb(p.slug) ? <Image src={thumb(p.slug)!.src} alt="" width={112} height={84} loading="lazy" /> : <Icon name={d.family} size={22} />}</span>
+                      <span><a href={href(locale, 'product', p.slug)}>{tr(locale, d.name)}</a><span class="sub">{t(locale, `family.${d.family}`)}</span></span>
+                    </div>
+                  </td>
+                  <td>{tr(locale, d.material)}</td>
+                  <td>
+                    {tr(locale, d.use)}
+                    {d.temperature && <span class="sub"><M locale={locale} c={d.temperature.min} /> / <M locale={locale} c={d.temperature.max} /></span>}
+                  </td>
+                  <td class="num mono">{p.variants.length}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p data-filter-none hidden>{t(locale, 'catalog.none')}</p>
+    </div>
+    <aside>
+      <div class="aside-box tint-stoppers">
+        <h2>{t(locale, 'catalog.pdfTitle')}</h2>
+        <p>{t(locale, 'catalog.pdfText')}</p>
+        <a class="btn btn-small" href={pdfHref(locale)}><Icon name="download" size={16} /> {t(locale, 'catalog.pdfCta')}</a>
+      </div>
+      <div class="aside-box tint-tubing aside-link">
+        <h2><a class="stretched" href={href(locale, 'contact')}>{t(locale, 'catalog.specialTitle')}</a></h2>
+        <p>{t(locale, 'catalog.specialText')}</p>
+        <span class="more" aria-hidden="true">{t(locale, 'catalog.specialCta')} →</span>
+      </div>
+      <div class="aside-box tint-sheets aside-link">
+        <h2><a class="stretched" href={href(locale, 'guide')}>{t(locale, 'catalog.guideTitle')}</a></h2>
+        <p>{t(locale, 'catalog.guideText')}</p>
+        <span class="more" aria-hidden="true">{t(locale, 'catalog.guideCta')} →</span>
+      </div>
+    </aside>
+  </div>
+  <script>
+    import '../scripts/filter.ts';
+  </script>
+</Base>

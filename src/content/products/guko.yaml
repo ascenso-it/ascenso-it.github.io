@@ -1,0 +1,9 @@
+family: tools
+order: 310
+name: "Guko: anelli conici per filtrazione"
+summary: "Anelli conici per filtrazione in gomma naturale rossa."
+material: "Gomma naturale rossa"
+use: "Filtrazione sotto vuoto."
+features:
+  - "Codice 36: serie di 7 anelli conici per filtrazione"
+related: [tappo-haurio]

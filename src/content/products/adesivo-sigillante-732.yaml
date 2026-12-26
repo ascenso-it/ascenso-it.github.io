@@ -1,0 +1,10 @@
+family: tools
+order: 340
+name: "732 Adesivo sigillante"
+summary: "Pasta di silicone monocomponente, pronta per l’uso. Sterilizzabile."
+material: "Silicone"
+temperature:
+  min: -60
+  max: 180
+features:
+  - "A norma FDA"

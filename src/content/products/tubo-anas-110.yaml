@@ -1,0 +1,11 @@
+family: tubing
+order: 50
+name: "Tubo para ANAS 110®"
+summary: "Tubo in gomma naturale di mescola speciale, fabbricato come il tubo ANAS/107® con l’aggiunta di inserzioni tessili cord incorporate, per mandata a pressione."
+material: "Gomma naturale con inserzioni tessili"
+use: "Mandata a pressione, esercizio fino a 10 atm. Sterilizzabile in autoclave."
+temperature:
+  min: -40
+  max: 90
+features:
+  - "Lunghezza di fabbrica 40 m"

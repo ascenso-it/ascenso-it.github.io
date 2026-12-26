@@ -1,0 +1,5 @@
+family: tools
+order: 350
+name: "Pinza chiudi vials"
+use: "Per vials da 20 mm."
+related: [tappi-vials]

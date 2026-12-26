@@ -1,0 +1,12 @@
+node_modules/
+dist/
+public/downloads/
+.astro/
+.wrangler/
+.env
+.env.*
+!.env.example
+.DS_Store
+scripts/reference/*
+!scripts/reference/.gitkeep
+.tmp/

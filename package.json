@@ -1,0 +1,35 @@
+{
+  "name": "ascenso-it.github.io",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Ascenso Articoli Tecnici: multilingual catalogue site with an order-request cart and a PDF catalogue (Astro, static).",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && node scripts/build-pdf.mjs",
+    "build:site": "astro build",
+    "build:pdf": "node scripts/build-pdf.mjs",
+    "preview": "astro preview",
+    "check": "astro check",
+    "i18n:check": "node scripts/i18n-check.mjs",
+    "rates": "node scripts/update-rates.mjs",
+    "images:prompts": "node scripts/image-prompts.mjs list",
+    "images:references": "node scripts/fetch-references.mjs",
+    "images:generate": "node --env-file-if-exists=.env scripts/image-prompts.mjs generate"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.8",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "astro": "^7.5.3"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "puppeteer-core": "^26.3.0",
+    "typescript": "^6.0.3",
+    "yaml": "^2.9.1"
+  }
+}

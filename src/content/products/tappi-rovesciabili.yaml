@@ -1,0 +1,9 @@
+family: stoppers
+order: 190
+name: "Tappi rovesciabili"
+summary: "In silicone: biologicamente neutri, a norma FDA/BGA, facilmente perforabili, da −60 a +220 °C. In gomma para: atossici, sterilizzabili in autoclave a 120 °C."
+material: "Silicone oppure gomma para"
+use: "Chiusure perforabili per provette e flaconi."
+todo:
+  - "Codice 2604: il sito attuale riporta Diam. A = 1,2 mm, probabile refuso: valore omesso, da verificare."
+  - "Il significato delle quote A, B, C, D va mostrato con un disegno."

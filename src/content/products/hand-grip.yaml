@@ -1,0 +1,8 @@
+family: tools
+order: 330
+name: "Hand grip"
+summary: "Manopola di protezione in silicone per trasportare in laboratorio oggetti sia freddi sia caldi. Misura universale."
+material: "Silicone"
+temperature:
+  min: -50
+  max: 250

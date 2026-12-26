@@ -1,0 +1,58 @@
+---
+// One table of item codes for a product. Measurements follow the visitor's unit choice; prices their currency.
+import { t, tr, type Locale } from '../i18n';
+import type { VariantGroup } from '../lib/catalog';
+import { unitLabels } from '../lib/units';
+import M from './M.astro';
+interface Props { locale: Locale; group: VariantGroup; slug: string; productName: string; print?: boolean }
+const { locale, group, slug, productName, print = false } = Astro.props;
+const unit = (k: string) => (k === 'volume_ml' ? unitLabels.volume : unitLabels.length);
+const eur = (n: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(n);
+---
+<div class="table-scroll">
+  <table class="variants">
+    <thead>
+      <tr>
+        <th>{t(locale, 'product.code')}</th>
+        {group.hasLabel && <th>{t(locale, 'product.item')}</th>}
+        {group.columns.map((k) => (
+          <th class="num">{t(locale, `dims.${k}`)} <span class="unit">(<span class="u" data-m={unit(k).m} data-i={unit(k).i}>{unit(k).m}</span>)</span></th>
+        ))}
+        {group.hasPrice && <th class="num">{t(locale, 'product.price')}</th>}
+        {!print && <th class="num">{t(locale, 'product.qty')}</th>}
+      </tr>
+    </thead>
+    <tbody>
+      {group.rows.map((v) => (
+        <tr data-row>
+          <td class="mono notranslate c-code" translate="no">{v.code}</td>
+          {group.hasLabel && <td class="wrapcell c-label">{tr(locale, v.label)}</td>}
+          {group.columns.map((k) => (
+            <td class={`num c-dim${v.dims[k] === undefined ? ' c-none' : ''}`}>
+              {v.dims[k] !== undefined && (
+                <>
+                  {/* Name and unit repeat inside the cell for phones, where each row is shown as a block without the header. */}
+                  {!print && <span class="cell-label">{t(locale, `dims.${k}`)} </span>}
+                  {k === 'volume_ml' ? <M locale={locale} ml={v.dims[k]} /> : <M locale={locale} mm={v.dims[k]} />}
+                  {!print && <span class="cell-unit"> <span class="u" data-m={unit(k).m} data-i={unit(k).i}>{unit(k).m}</span></span>}
+                </>
+              )}
+            </td>
+          ))}
+          {group.hasPrice && (
+            <td class="num c-price">{v.priceEur === undefined ? t(locale, 'product.onRequest') : <span data-eur={v.priceEur}>{eur(v.priceEur)}</span>}</td>
+          )}
+          {!print && (
+            <td class="c-add">
+              <div class="addcell">
+                <input type="number" min="1" step="1" value="1" data-qty aria-label={t(locale, 'product.qty')} />
+                <button type="button" class="btn btn-small" data-add data-slug={slug} data-code={v.code} data-item={`${v.code} ${productName}`}
+                  data-added={t(locale, 'product.added')} aria-label={t(locale, 'product.addAria', { code: v.code })}>{t(locale, 'product.add')}</button>
+              </div>
+            </td>
+          )}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>

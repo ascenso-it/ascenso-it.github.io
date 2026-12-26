@@ -1,0 +1,88 @@
+---
+import Base from '../layouts/Base.astro';
+import raw from '../data/elastomer-guide.csv?raw';
+import materials from '../data/materials.json';
+import { parseCsv } from '../lib/csv';
+import { t, tr, trFluid, type Locale } from '../i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const rows = parseCsv(raw);
+const cols = [['anas', 'ANAS'], ['neoprene', 'Neoprene'], ['grey', 'Grey'], ['silikone', 'Silikone'], ['viton', 'Viton']];
+const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const cls = (v: string) => (/^[ABCX]/.test(v) ? `r-${v[0]}` : 'r-none');
+const show = (v: string) => (v === '' || v === '-' ? '–' : v);
+const comma = locale !== 'en';
+const local = (s: string) => (comma ? s.replace(/(\d)\.(\d)/g, '$1,$2') : s);
+const rating = (v: string) => {
+  if (!v) return '';
+  const [a, b] = v.includes(':') ? v.split(':') : ['', v];
+  const text = t(locale, `guide.rating${b}`);
+  return a ? `${text} (${t(locale, 'guide.upTo', { n: `${a} °C` })})` : text;
+};
+const rcls: Record<string, string> = { O: 'r-A', B: 'r-B', S: 'r-C', I: 'r-X' };
+---
+<Base locale={locale} page="guide" title={t(locale, 'guide.title')} description={t(locale, 'guide.intro', { n: rows.length })}>
+  <div class="wrap page-head">
+    <h1>{t(locale, 'guide.title')}</h1>
+    <p class="lead">{t(locale, 'guide.intro', { n: rows.length })}</p>
+  </div>
+  <div class="wrap" style="padding-bottom:64px" data-filter>
+    <h2>{t(locale, 'guide.chemTitle')}</h2>
+    <ul class="legend" aria-label={t(locale, 'guide.legend')}>
+      {['A', 'B', 'C', 'X'].map((k) => <li><b class={`r-${k}`}>{k}</b>{t(locale, `guide.${k}`)}</li>)}
+      <li><b class="r-none">–</b>{t(locale, 'guide.dash')}</li>
+    </ul>
+    <div class="tools-row">
+      <div class="field">
+        <label for="gq">{t(locale, 'guide.search')}</label>
+        <input id="gq" type="search" placeholder={t(locale, 'guide.searchPh')} data-filter-input autocomplete="off" />
+      </div>
+      <p class="count" data-filter-count data-template={t(locale, 'guide.count')} aria-live="polite">{t(locale, 'guide.count', { n: rows.length })}</p>
+    </div>
+    <div class="table-scroll" style="max-height:70vh;overflow-y:auto" tabindex="0" role="region" aria-label={t(locale, 'guide.chemTitle')}>
+      <table class="guide-table">
+        <thead><tr><th>{t(locale, 'guide.fluid')}</th>{cols.map(([, label]) => <th>{label}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r) => {
+            const name = trFluid(locale, r.fluid);
+            return (
+              <tr data-text={norm(`${name} ${r.fluid}`)}>
+                <td>{name}</td>
+                {cols.map(([k]) => <td><span class={`rate ${cls(r[k])}`}>{show(r[k])}</span></td>)}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+    <p data-filter-none hidden>{t(locale, 'guide.none')}</p>
+
+    <h2 style="margin-top:48px">{t(locale, 'guide.mechTitle')}</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label={t(locale, 'guide.mechTitle')}>
+      <table class="props">
+        <thead><tr><th>{t(locale, 'guide.property')}</th>{materials.materials.map((m) => <th>{m}</th>)}</tr></thead>
+        <tbody>
+          {materials.mechanical.map((row) => (
+            <tr><td>{tr(locale, row.label)}</td>{row.values.map((v) => <td>{v === '' ? '–' : row.translate ? tr(locale, v) : local(v)}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    <h2 style="margin-top:48px">{t(locale, 'guide.resTitle')}</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label={t(locale, 'guide.resTitle')}>
+      <table class="props">
+        <thead><tr><th>{t(locale, 'guide.property')}</th>{materials.materials.map((m) => <th>{m}</th>)}</tr></thead>
+        <tbody>
+          {materials.resistance.map((row) => (
+            <tr><td>{tr(locale, row.label)}</td>{row.values.map((v) => <td>{v === '' ? '–' : <span class={`rate ${rcls[v.split(':').pop()!]}`}>{rating(v)}</span>}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="small" style="max-width:80ch;margin-top:22px">{t(locale, 'guide.disclaimer')}</p>
+  </div>
+  <script>
+    import '../scripts/filter.ts';
+  </script>
+</Base>

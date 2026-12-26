@@ -1,0 +1,10 @@
+---
+// Printable catalogue, one page per language: /print/it/, /print/en/ … (source of the PDF files).
+import { locales, type Locale } from '../../i18n';
+import CatalogPrint from '../../views/CatalogPrint.astro';
+export function getStaticPaths() {
+  return locales.map((locale) => ({ params: { locale } }));
+}
+const locale = Astro.params.locale as Locale;
+---
+<CatalogPrint locale={locale} />

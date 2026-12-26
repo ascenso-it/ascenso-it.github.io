@@ -1,0 +1,9 @@
+family: stoppers
+order: 200
+name: "Tappi e ghiere per vials"
+summary: "Tappi per vials in gomma grigia clorobutilica, da fissare ai flaconcini con le relative ghiere in alluminio."
+material: "Gomma clorobutilica grigia; ghiere in alluminio"
+use: "Chiusura di vials, anche per liofilizzazione."
+features:
+  - "Confezione minima da 1000 pezzi"
+related: [pinza-chiudi-vials]

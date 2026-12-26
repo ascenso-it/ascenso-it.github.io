@@ -1,0 +1,17 @@
+family: tubing
+order: 70
+featured: true
+name: "Tubo Silikone HW/55® platinico"
+summary: "Tubo in silicone trasparente catalizzato al platino: elevata trasparenza, minore appiccicosità superficiale, nessuna efflorescenza, non ingiallisce anche dopo sterilizzazioni ripetute."
+material: "Silicone catalizzato al platino"
+use: "Travaso e vuoto."
+temperature:
+  min: -60
+  max: 180
+features:
+  - "Omologato alle norme FDA § 177.2600 e al D.M. 21/3/73"
+  - "Punte di temperatura fino a 250 °C"
+  - "A richiesta: certificazione Farmacopea Europea"
+todo:
+  - "Travaso: la misura 5x7 sul sito attuale ha lo stesso codice della 5x8 (370508): riga omessa, codice da verificare."
+  - "Il sito attuale cita il \"D.M. del 1/3/73\": qui 21/3/73 come nelle altre pagine, da verificare."

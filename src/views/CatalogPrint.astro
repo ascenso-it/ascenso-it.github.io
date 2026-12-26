@@ -1,0 +1,149 @@
+---
+import { Image } from 'astro:assets';
+import Print from '../layouts/Print.astro';
+import { images } from '../lib/images';
+import Logo from '../components/Logo.astro';
+import M from '../components/M.astro';
+import VariantTable from '../components/VariantTable.astro';
+import { getCatalog, groupVariants, families, type VariantGroup, type Variant } from '../lib/catalog';
+import { t, tr, type Locale } from '../i18n';
+import site from '../data/site.json';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const catalog = await getCatalog();
+const edition = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(new Date());
+const minimum = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(site.orders.minimumEur);
+const web = site.website;
+
+// A group made only of sizes (no label, one or two measurements) is printed as a compact list of "code  size".
+const compact = (g: VariantGroup) =>
+  !g.hasLabel && !g.hasPrice && g.rows.length > 3 &&
+  (g.columns.join() === 'inner_mm,outer_mm' || (g.columns.length === 1 && g.columns[0] !== 'volume_ml'));
+// Groups that list the same sizes in different materials (conical stoppers) are printed as one matrix.
+function matrix(groups: VariantGroup[]) {
+  const base = groups[0];
+  if (!base || !base.hasLabel) return null;
+  const same = groups.filter((g) => g.rows.every((r) => base.rows.some((b) => b.label === r.label)));
+  if (same.length < 3) return null;
+  const dims = ['top_mm', 'bottom_mm', 'height_mm', 'bore_mm'] as const;
+  const rows = base.rows.map((b) => {
+    const all = same.map((g) => g.rows.find((r) => r.label === b.label));
+    const pick = (k: (typeof dims)[number]) => all.find((v) => v?.dims[k] !== undefined)?.dims[k];
+    return { label: b.label, dims: dims.map(pick), codes: all.map((v: Variant | undefined) => v?.code ?? '') };
+  });
+  return { dims, groups: same, rows, rest: groups.filter((g) => !same.includes(g)) };
+}
+// Picture printed beside each product: the site's default kind, else the other. Draft images carry a tag
+// and, like on the site, are left out of the public build.
+const pic = (slug: string) => { const pics = images('products', slug); return pics[site.images.default as 'photo' | 'illustration'] ?? pics.photo ?? pics.illustration; };
+---
+<Print locale={locale} title={`${site.name} | ${t(locale, 'pdf.title')}`}>
+  <section class="cover">
+    <p class="cover-brand"><Logo size={54} /><span>ASCENSO</span></p>
+    <div class="cover-main">
+      <p class="eyebrow">{t(locale, 'meta.tagline', { year: site.founded })}</p>
+      <h1>{t(locale, 'pdf.title')}</h1>
+      <p class="cover-sub">{t(locale, 'pdf.subtitle')}</p>
+    </div>
+    <div class="cover-foot">
+      <p>{t(locale, 'pdf.edition', { date: edition })}</p>
+      <p>{site.name} · {site.street}, {site.city} · {site.phoneIntl} · {site.email}</p>
+    </div>
+  </section>
+
+  <section class="intro">
+    <h2>{site.name}</h2>
+    <p class="lead">{t(locale, 'company.lead', { year: site.founded })}</p>
+    <p>{t(locale, 'company.p1')}</p>
+    <div class="two">
+      <div>
+        <h3>{t(locale, 'pdf.contents')}</h3>
+        {families.map((f) => (
+          <p class="toc"><strong>{t(locale, `family.${f}`)}</strong><br />{catalog.filter((p) => p.data.family === f).map((p) => tr(locale, p.data.name)).join(' · ')}</p>
+        ))}
+      </div>
+      <div>
+        <h3>{t(locale, 'pdf.ordering')}</h3>
+        <p>{t(locale, 'pdf.orderingText', { email: site.email })}</p>
+        <p>{t(locale, 'order.minOrder', { amount: minimum })} {t(locale, 'pdf.termsNote')}</p>
+        <p class="contact">{web && <>{web}<br /></>}{site.email}<br />{site.phoneIntl}</p>
+        <p class="imperial-only">{t(locale, 'product.unitsNote')}</p>
+      </div>
+    </div>
+  </section>
+
+  {families.map((f) => (
+    <section class="family">
+      <h2 class="family-title"><span>{t(locale, `family.${f}`)}</span></h2>
+      {catalog.filter((p) => p.data.family === f).map((p) => {
+        const d = p.data;
+        // Placeholder prices are never printed.
+        const groups = groupVariants(p.variants).map((g) => (site.orders.testPrices ? { ...g, hasPrice: false } : g));
+        const mx = matrix(groups);
+        const list = mx ? mx.rest : groups;
+        return (
+          <article class="product">
+            <div class="product-head">
+              {pic(p.slug) && (
+                <figure class="product-pic">
+                  <Image src={pic(p.slug)!.src} alt="" width={480} format="jpg" quality={82} />
+                  {pic(p.slug)!.draft && <figcaption>{t(locale, 'draft.image')}</figcaption>}
+                </figure>
+              )}
+              <h3>{tr(locale, d.name)}</h3>
+              {d.summary && <p>{tr(locale, d.summary)}</p>}
+              <p class="meta">
+                {[tr(locale, d.material), tr(locale, d.use)].filter(Boolean).join(' · ')}
+                {d.temperature && <> · <M locale={locale} c={d.temperature.min} /> / <M locale={locale} c={d.temperature.max} /></>}
+              </p>
+              {d.features.length > 0 && <ul>{d.features.map((x) => <li>{tr(locale, x)}</li>)}</ul>}
+            </div>
+            {mx && (
+              <table class="matrix">
+                <thead>
+                  <tr>
+                    <th></th>
+                    {mx.dims.map((k) => <th class="num">{t(locale, `dims.${k}`)} (<span class="u" data-m="mm" data-i="in">mm</span>)</th>)}
+                    {mx.groups.map((g) => <th>{tr(locale, g.title)}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {mx.rows.map((r) => (
+                    <tr>
+                      <td>{tr(locale, r.label)}</td>
+                      {r.dims.map((v) => <td class="num">{v === undefined ? '' : <M locale={locale} mm={v} />}</td>)}
+                      {r.codes.map((c) => <td class="mono">{c}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {list.map((g) => (
+              <div class="group">
+                {g.title && <h4>{tr(locale, g.title)}</h4>}
+                {compact(g) ? (
+                  <>
+                    <p class="unitline">{g.columns.map((k) => t(locale, `dims.${k}`)).join(' × ')} (<span class="u" data-m="mm" data-i="in">mm</span>)</p>
+                    <div class="sizes">
+                      {g.rows.map((v) => (
+                        <span><b class="mono">{v.code}</b><span class="dim">{g.columns.map((k, i) => <>{i > 0 && ' × '}<M locale={locale} mm={v.dims[k]} /></>)}</span></span>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <VariantTable locale={locale} group={g} slug={p.slug} productName={tr(locale, d.name)} print />
+                )}
+              </div>
+            ))}
+          </article>
+        );
+      })}
+    </section>
+  ))}
+
+  <section class="back">
+    <p class="cover-brand"><Logo size={40} /><span>ASCENSO</span></p>
+    <p>“{t(locale, 'home.motto')}”</p>
+    <p class="contact">{site.legalName}<br />{site.street}, {site.city}, Italia<br />{site.phoneIntl} · {site.email}{web && <><br />{web}</>}</p>
+  </section>
+</Print>

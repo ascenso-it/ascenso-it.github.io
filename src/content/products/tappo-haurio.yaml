@@ -1,0 +1,15 @@
+family: stoppers
+order: 180
+featured: true
+name: "Tappo Haurio"
+summary: "Tappo universale brevettato per la filtrazione diretta in comuni palloni di vetro, in gomma naturale."
+material: "Gomma naturale"
+use: "Filtrazione diretta in comuni palloni di vetro."
+features:
+  - "Colore grigio"
+  - "Tre tipi: 60, 80 e 100, con fori da 9 a 50 mm"
+related: [tubo-anas-107, guko]
+todo:
+  - "Anno e stato del brevetto da confermare con Paola prima di scrivere \"brevettato\" sul sito pubblico."
+  - "Istruzioni d’uso (campo \"howto\") da scrivere con Paola."
+  - "Che cosa indicano i tipi 60, 80 e 100 (diametro?) da confermare."

@@ -1,0 +1,29 @@
+{
+  "about": "Photos of the real products on the current ascenso.it (checked 25 Dec 2026), used only as references for the concept photos: `npm run images:references` saves them in scripts/reference/ (git-ignored). No photo was found there for: tappi-conici, tubo-anas-110, both Silikone HW/55 tubes, tubo-ptfe, tubo-cristallo, tubo-grey, tubo-neoprene-r, lastra-silikone-hw55, pinza-chiudi-vials. The sealant (adesivo-sigillante-732) is left out on purpose: its photo shows the maker's packaging and brand.",
+  "photos": {
+    "tubo-lattice": "http://www.ascenso.it/wp-content/uploads/2016/11/lattice.jpg",
+    "tubo-orange": "http://www.ascenso.it/wp-content/uploads/2016/11/orange.jpg",
+    "tubo-anas-105": "http://www.ascenso.it/wp-content/uploads/2016/11/A105.jpg",
+    "tubo-anas-107": "http://www.ascenso.it/wp-content/uploads/2016/11/anas.jpg",
+    "tubo-carbo": "http://www.ascenso.it/wp-content/uploads/2016/11/carbo.jpg",
+    "tubo-sil-food": "http://www.ascenso.it/wp-content/uploads/2016/11/sil-food.jpg",
+    "tubo-viton-hw39": "http://www.ascenso.it/wp-content/uploads/2016/11/viton.jpg",
+    "tubo-cold": "http://www.ascenso.it/wp-content/uploads/2016/11/cold.jpg",
+    "tubo-rt-100": "http://www.ascenso.it/wp-content/uploads/2016/11/RT100.jpg",
+    "tappo-haurio": "http://www.ascenso.it/wp-content/uploads/2016/11/a.jpg",
+    "tappi-rovesciabili": "http://www.ascenso.it/wp-content/uploads/2016/11/g.jpg",
+    "tappi-vials": "http://www.ascenso.it/wp-content/uploads/2017/01/dials250.png",
+    "tappi-enologici": "http://www.ascenso.it/wp-content/uploads/2017/01/Tappisilenol250.png",
+    "lastra-butil-teflonata": "http://www.ascenso.it/wp-content/uploads/2016/11/lastra-butilica.jpg",
+    "lastra-viton-hw39": "http://www.ascenso.it/wp-content/uploads/2016/11/lastra-viton.jpg",
+    "pompetta-3-valvole": "http://www.ascenso.it/wp-content/uploads/2016/11/d.jpg",
+    "perette": "http://www.ascenso.it/wp-content/uploads/2017/01/b-mod-t200.png",
+    "contagocce": "http://www.ascenso.it/wp-content/uploads/2016/11/c.jpg",
+    "monopalle": "http://www.ascenso.it/wp-content/uploads/2016/11/monopalla.jpg",
+    "polverizzatori": "http://www.ascenso.it/wp-content/uploads/2016/11/doppiapalla.jpg",
+    "palloni": "http://www.ascenso.it/wp-content/uploads/2016/11/peretta-1.jpg",
+    "guko": "http://www.ascenso.it/wp-content/uploads/2016/11/guco.jpg",
+    "sostegni": "http://www.ascenso.it/wp-content/uploads/2016/11/sostegno.jpg",
+    "hand-grip": "http://www.ascenso.it/wp-content/uploads/2016/11/e.jpg"
+  }
+}

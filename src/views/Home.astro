@@ -1,0 +1,120 @@
+---
+import Base from '../layouts/Base.astro';
+import Pic from '../components/Pic.astro';
+import Icon from '../components/Icon.astro';
+import { getCatalog, families } from '../lib/catalog';
+import { t, tr, href, pdfHref, type Locale } from '../i18n';
+import site from '../data/site.json';
+import testimonials from '../data/testimonials.json';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const catalog = await getCatalog();
+const year = site.founded;
+const years = new Date().getFullYear() - year;
+const featured = catalog.filter((p) => p.data.featured);
+const codes = catalog.reduce((n, p) => n + p.variants.length, 0);
+const quotes = testimonials as { quote: Record<string, string>; author: string; role?: Record<string, string> }[];
+---
+<Base locale={locale} page="home">
+  <section class="hero">
+    <div class="wrap hero-in">
+      <div>
+        <p class="eyebrow">{t(locale, 'home.eyebrow', { year, years })}</p>
+        <h1>{t(locale, 'home.h1')}</h1>
+        <p class="lead">{t(locale, 'home.sub')}</p>
+        <p class="actions">
+          <a class="btn" href={href(locale, 'catalog')}>{t(locale, 'home.ctaCatalog')} <Icon name="arrow" size={18} /></a>
+          <a class="btn btn-ghost" href={pdfHref(locale)}><Icon name="download" size={18} /> {t(locale, 'home.ctaPdf')}</a>
+        </p>
+      </div>
+      <Pic locale={locale} dir="site" name="hero" alt={t(locale, 'home.heroAlt')} eager sizes="(min-width: 900px) 520px, 92vw" />
+    </div>
+  </section>
+
+  <div class="wrap stats">
+    <div class="stat"><b>{years}</b><span>{t(locale, 'home.statYears', { year })}</span></div>
+    <div class="stat"><b>{catalog.length}</b><span>{t(locale, 'home.statProducts')}</span></div>
+    <div class="stat"><b>{codes}</b><span>{t(locale, 'home.statCodes')}</span></div>
+    <div class="stat"><b>ISO</b><span>{t(locale, 'home.statSuppliers')}</span></div>
+  </div>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>{t(locale, 'home.familiesTitle')}</h2>
+      <div class="tiles">
+        {families.map((f) => (
+          <a class={`tile tint-${f}`} href={`${href(locale, 'catalog')}#${f}`}>
+            <Icon name={f} size={34} />
+            <h3>{t(locale, `family.${f}`)}</h3>
+            <p>{t(locale, `family.${f}_d`)}</p>
+            <span class="count">{t(locale, 'home.countProducts', { n: catalog.filter((p) => p.data.family === f).length })}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-soft">
+    <div class="wrap">
+      <div class="head-row">
+        <h2>{t(locale, 'home.featuredTitle')}</h2>
+        <a class="more" href={href(locale, 'catalog')}>{t(locale, 'home.featuredAll')} →</a>
+      </div>
+      <div class="cards">
+        {featured.map((p) => (
+          <article class="card card-link">
+            <Pic locale={locale} name={p.slug} alt={tr(locale, p.data.name)} family={p.data.family} />
+            <div class="card-body">
+              <p class="eyebrow">{t(locale, `family.${p.data.family}`)} · {tr(locale, p.data.material)}</p>
+              <h3><a class="stretched" href={href(locale, 'product', p.slug)}>{tr(locale, p.data.name)}</a></h3>
+              <p>{tr(locale, p.data.use)}</p>
+              <span class="more" aria-hidden="true">{t(locale, 'home.sizes')} →</span>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="band-text">
+      <blockquote>“{t(locale, 'home.motto')}”</blockquote>
+      <p>{t(locale, 'home.mottoText')}</p>
+    </div>
+    <Pic locale={locale} dir="site" name="lab" alt={t(locale, 'home.labAlt')} sizes="(min-width: 900px) 50vw, 100vw" />
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="why">
+        <div><Icon name="check" size={30} /><h3>{t(locale, 'home.why1h')}</h3><p>{t(locale, 'home.why1p')}</p></div>
+        <div><Icon name="doc" size={30} /><h3>{t(locale, 'home.why2h')}</h3><p>{t(locale, 'home.why2p')}</p></div>
+        <div><Icon name="box" size={30} /><h3>{t(locale, 'home.why3h')}</h3><p>{t(locale, 'home.why3p')}</p></div>
+      </div>
+      <p class="trustline"><Icon name="award" size={20} /> {t(locale, 'home.trust')}</p>
+    </div>
+  </section>
+
+  {quotes.length > 0 && (
+    <section class="section section-soft">
+      <div class="wrap">
+        <h2>{t(locale, 'home.testimonialsTitle')}</h2>
+        <div class="quotes">
+          {quotes.map((q) => (
+            <figure class="quote">
+              <blockquote>“{q.quote[locale] ?? q.quote.en ?? q.quote.it}”</blockquote>
+              <figcaption>{q.author}{q.role ? `, ${q.role[locale] ?? q.role.en ?? q.role.it}` : ''}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class="cta-band">
+    <div class="wrap">
+      <div><h2>{t(locale, 'home.dealersTitle')}</h2><p>{t(locale, 'home.dealersText')}</p></div>
+      <a class="btn" href={href(locale, 'dealers')}>{t(locale, 'home.dealersCta')}</a>
+    </div>
+  </section>
+</Base>

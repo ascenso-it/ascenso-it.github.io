@@ -1,0 +1,13 @@
+family: tubing
+order: 120
+name: "Tubo Grey"
+summary: "Tubo in gomma EPDM per condotta senza pressione di gas, di acidi e di liquidi in genere. Colore nero, superficie esterna liscia."
+material: "Gomma EPDM"
+use: "Condotta senza pressione; versione per vuoto."
+temperature:
+  min: -35
+  max: 120
+features:
+  - "Rotolo da 20 m circa"
+todo:
+  - "Il codice 100710 è abbinato a 7x11 come sul sito attuale: verificare la misura."

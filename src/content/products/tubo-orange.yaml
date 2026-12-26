@@ -1,0 +1,11 @@
+family: tubing
+order: 20
+name: "Tubo Orange"
+summary: "Tubo in gomma naturale di alta qualità per condotta senza pressione di gas e liquidi in genere e di acidi di media concentrazione."
+material: "Gomma naturale"
+use: "Condotta senza pressione di gas, liquidi e acidi di media concentrazione."
+temperature:
+  min: -35
+  max: 70
+features:
+  - "Rotolo da 20 m circa"

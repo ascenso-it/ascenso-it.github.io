@@ -1,0 +1,10 @@
+---
+// A measurement that follows the visitor's unit choice. Give ONE of: mm (length), ml (volume), c (temperature in °C).
+import { length, volume, temperature } from '../lib/units';
+import type { Locale } from '../i18n';
+interface Props { locale: Locale; mm?: number; ml?: number; c?: number }
+const { locale, mm, ml, c } = Astro.props;
+const pair =
+  mm !== undefined ? length(mm, locale) : ml !== undefined ? volume(ml, locale) : c !== undefined ? temperature(c, locale) : { m: '', i: '' };
+---
+<span class="u" data-m={pair.m} data-i={pair.i}>{pair.m}</span>

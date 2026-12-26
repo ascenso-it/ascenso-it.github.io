@@ -1,0 +1,49 @@
+---
+import Base from '../layouts/Base.astro';
+import { t, href, type Locale } from '../i18n';
+import site from '../data/site.json';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const endpoint = import.meta.env.PUBLIC_ORDER_ENDPOINT || site.orders.endpoint;
+const phone = locale === 'it' ? site.phone : site.phoneIntl;
+const map = `https://www.openstreetmap.org/search?query=${encodeURIComponent(`${site.street}, ${site.city}`)}`;
+const req = t(locale, 'order.required');
+---
+<Base locale={locale} page="contact" title={t(locale, 'contact.title')}>
+  <div class="wrap page-head"><h1>{t(locale, 'contact.title')}</h1></div>
+  <div class="wrap contact-grid">
+    <div>
+      <dl class="facts">
+        <dt>{t(locale, 'contact.address')}</dt>
+        <dd>{site.legalName}<br />{site.street}, {site.zip} {site.city}{locale === 'it' ? '' : ', Italia'}<br /><a href={map} rel="noopener">{t(locale, 'contact.map')}</a></dd>
+        <dt>{t(locale, 'contact.phone')}</dt><dd><a href={`tel:${site.phoneIntl.replace(/\s/g, '')}`}>{phone}</a></dd>
+        <dt>{t(locale, 'contact.fax')}</dt><dd>{site.fax}</dd>
+        <dt>{t(locale, 'contact.email')}</dt><dd><a href={`mailto:${site.email}`}>{site.email}</a></dd>
+        <dt>{t(locale, 'contact.vat')}</dt><dd>{locale === 'it' ? '' : 'IT'}{site.vat}</dd>
+      </dl>
+    </div>
+    <form id="contact-form" data-endpoint={endpoint} data-email={site.email} data-locale={locale}
+      data-subject={t(locale, 'contactForm.emailSubject')} data-sending={t(locale, 'order.sending')}
+      data-success={t(locale, 'contactForm.success')} data-error={t(locale, 'order.error')}>
+      <h2>{t(locale, 'contactForm.title')}</h2>
+      <noscript><p class="note-box">{t(locale, 'contactForm.noscript')} <a href={`mailto:${site.email}`}>{site.email}</a></p></noscript>
+      <div class="field"><label for="c-name">{t(locale, 'contactForm.name')} <span class="req" title={req}>*</span></label><input id="c-name" name="name" required maxlength="120" autocomplete="name" /></div>
+      <div class="grid-2">
+        <div class="field"><label for="c-email">{t(locale, 'order.email')} <span class="req" title={req}>*</span></label><input id="c-email" name="email" type="email" required maxlength="160" autocomplete="email" /></div>
+        <div class="field"><label for="c-phone">{t(locale, 'order.phone')}</label><input id="c-phone" name="phone" type="tel" maxlength="40" autocomplete="tel" /></div>
+      </div>
+      <div class="field">
+        <label for="c-reason">{t(locale, 'contactForm.reason')}</label>
+        <select id="c-reason" name="reason">{[1, 2, 3, 4, 5].map((n) => <option>{t(locale, `contactForm.reason${n}`)}</option>)}</select>
+      </div>
+      <div class="field"><label for="c-message">{t(locale, 'contactForm.message')} <span class="req" title={req}>*</span></label><textarea id="c-message" name="message" required maxlength="2000"></textarea></div>
+      <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+      <label class="check"><input type="checkbox" name="consent" required /><span>{t(locale, 'order.privacy')} <a href={href(locale, 'privacy')}>{t(locale, 'order.privacyLink')}</a></span></label>
+      <button type="submit" class="btn">{t(locale, 'contactForm.submit')}</button>
+      <p class="status" id="contact-status" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+  <script>
+    import '../scripts/contact.ts';
+  </script>
+</Base>

@@ -1,0 +1,8 @@
+family: tubing
+order: 10
+name: "Tubo Lattice"
+summary: "Tubo in puro lattice per uso sanitario. Sterilizzabile in autoclave."
+material: "Lattice di gomma naturale"
+use: "Uso sanitario."
+features:
+  - "Confezione da 20 m circa"

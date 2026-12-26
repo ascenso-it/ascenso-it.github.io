@@ -1,0 +1,27 @@
+---
+import { t, href, pdfHref, type Locale } from '../i18n';
+import site from '../data/site.json';
+import Logo from './Logo.astro';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const phone = locale === 'it' ? site.phone : site.phoneIntl;
+---
+<footer class="site-footer">
+  <div class="wrap footer-in">
+    <div>
+      <p class="brand notranslate" translate="no"><Logo size={28} /><span>ASCENSO</span></p>
+      <p>{site.legalName}</p>
+      <p>{site.street}, {site.zip} {site.city}{locale === 'it' ? '' : ', Italia'}</p>
+      <p>{t(locale, 'footer.tel')} <a href={`tel:${site.phoneIntl.replace(/\s/g, '')}`}>{phone}</a> · <a href={`mailto:${site.email}`}>{site.email}</a></p>
+      <p>{t(locale, 'footer.vat')} {locale === 'it' ? '' : 'IT'}{site.vat} · REA {site.rea}</p>
+    </div>
+    <nav aria-label="Footer">
+      <a href={href(locale, 'catalog')}>{t(locale, 'catalog.title')}</a>
+      <a href={pdfHref(locale)}>{t(locale, 'footer.catalogPdf')}</a>
+      <a href={href(locale, 'guide')}>{t(locale, 'nav.guide')}</a>
+      <a href={href(locale, 'terms')}>{t(locale, 'footer.terms')}</a>
+      <a href={href(locale, 'privacy')}>{t(locale, 'footer.privacy')}</a>
+    </nav>
+  </div>
+  <p class="wrap copy">© {new Date().getFullYear()} {site.name}</p>
+</footer>

@@ -1,0 +1,41 @@
+# Builds the site and publishes it to Cloudflare (Workers static assets, see wrangler.jsonc).
+# Off until you set the repository variable CLOUDFLARE_DEPLOY=true and add the two secrets
+# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (steps in docs/hosting.md).
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: vars.CLOUDFLARE_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    env:
+      SITE_URL: ${{ vars.CLOUDFLARE_SITE_URL }}
+      PUBLIC_INDEXABLE: ${{ vars.CLOUDFLARE_INDEXABLE }}
+      PUBLIC_ORDER_ENDPOINT: ${{ vars.PUBLIC_ORDER_ENDPOINT }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # The print step uses the fonts installed on this machine: Korean needs a Hangul font.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      - run: npm ci
+      - run: node scripts/update-rates.mjs || echo "rates not refreshed"
+      - run: npm run build
+      - name: Publish ./dist
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

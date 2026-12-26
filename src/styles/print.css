@@ -1,0 +1,83 @@
+/* Printable catalogue (A4). Opened in a browser it reads as one long page; scripts/build-pdf.mjs prints it to PDF. */
+@page {
+  size: A4;
+  margin: 16mm 14mm 18mm;
+  /* Running footer (needs Chrome 131 or newer, which prints CSS page-margin boxes). */
+  @bottom-left { content: 'Ascenso Articoli Tecnici'; font-family: 'IBM Plex Sans', sans-serif; font-size: 7pt; color: #667085; }
+  @bottom-right { content: counter(page) ' / ' counter(pages); font-family: 'IBM Plex Mono', monospace; font-size: 7pt; color: #667085; }
+}
+@page :first {
+  margin: 0;
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+:root { --ink: #14171f; --muted: #5b6272; --line: #d9dce3; --accent: #c23b1e; --soft: #f4f4f1; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html:lang(ko) { word-break: keep-all; }
+body { margin: 0; font-family: 'IBM Plex Sans', system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif; font-size: 9.5pt; line-height: 1.45; color: var(--ink); }
+.mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+h1, h2, h3, h4 { margin: 0; font-weight: 600; line-height: 1.15; }
+p { margin: 0 0 2.5mm; }
+ul { margin: 0 0 2.5mm; padding-left: 4mm; }
+.imperial-only { display: none; }
+html[data-units='imperial'] .imperial-only { display: block; }
+
+.cover { height: 297mm; padding: 22mm 20mm; background: var(--ink); color: #fff; display: flex; flex-direction: column; justify-content: space-between; break-after: page; }
+.cover-brand { display: flex; align-items: center; gap: 5mm; font-size: 20pt; font-weight: 600; letter-spacing: 0.16em; margin: 0; }
+.cover-main .eyebrow { font-family: 'IBM Plex Mono', monospace; font-size: 9pt; letter-spacing: 0.08em; text-transform: uppercase; color: #f0a48f; margin-bottom: 6mm; }
+.cover-main h1 { font-size: 64pt; letter-spacing: -0.02em; }
+.cover-sub { font-size: 16pt; color: #c9cdd6; max-width: 130mm; margin-top: 6mm; }
+.cover-foot { font-size: 9pt; color: #c9cdd6; border-top: 0.3mm solid #4a5163; padding-top: 5mm; }
+.cover-foot p { margin: 0 0 1mm; }
+
+.intro { break-after: page; }
+.intro h2 { font-size: 22pt; margin-bottom: 6mm; }
+.intro .lead { font-size: 12pt; }
+.intro h3 { font-size: 11pt; margin: 6mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 0.3mm solid var(--ink); }
+.two { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10mm; margin-top: 4mm; }
+.toc { margin-bottom: 3mm; color: var(--muted); }
+.toc strong { color: var(--ink); }
+.contact { font-family: 'IBM Plex Mono', monospace; font-size: 9pt; }
+
+.family { break-before: page; }
+.family:first-of-type { break-before: auto; }
+.family-title { font-size: 26pt; margin-bottom: 7mm; padding-bottom: 3mm; border-bottom: 0.6mm solid var(--ink); }
+.family-title span { border-bottom: 1.2mm solid var(--accent); padding-bottom: 2.4mm; }
+.product { margin-bottom: 8mm; }
+.product-head { break-inside: avoid; break-after: avoid; }
+.product-head { display: flow-root; }
+.product-pic { float: right; position: relative; width: 42mm; margin: 0 0 3mm 6mm; }
+.product-pic img { display: block; width: 100%; height: auto; border: 0.2mm solid var(--line); border-radius: 1.5mm; }
+.product-pic figcaption { position: absolute; left: 1.2mm; bottom: 1.2mm; padding: 0.3mm 1.2mm; border-radius: 0.6mm; background: #ffe9a8; color: #4a3a00; font-family: 'IBM Plex Mono', monospace; font-size: 5.5pt; text-transform: uppercase; letter-spacing: 0.05em; }
+.product h3 { font-size: 13pt; margin-bottom: 1.5mm; break-after: avoid; }
+.product .meta { color: var(--muted); }
+.group { margin-top: 3mm; }
+.group h4 { font-size: 9.5pt; margin-bottom: 1mm; break-after: avoid; }
+.unitline { font-family: 'IBM Plex Mono', monospace; font-size: 7pt; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 1mm; break-after: avoid; }
+.sizes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 4mm; font-size: 8.5pt; }
+.sizes > span { display: flex; justify-content: space-between; gap: 2mm; padding: 0.9mm 0; border-bottom: 0.2mm solid var(--line); break-inside: avoid; }
+.sizes .dim { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sizes b { font-weight: 500; }
+
+.table-scroll { overflow: visible; }
+table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th, td { padding: 0.9mm 2mm 0.9mm 0; text-align: left; vertical-align: top; border-bottom: 0.2mm solid var(--line); }
+thead th { font-family: 'IBM Plex Mono', monospace; font-size: 6.8pt; font-weight: 500; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); border-bottom: 0.3mm solid var(--ink); vertical-align: bottom; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.matrix { font-size: 7.6pt; margin-top: 3mm; }
+.matrix thead th { font-size: 6pt; }
+.matrix td.mono { font-size: 7.2pt; }
+
+.back { break-before: page; height: 250mm; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 6mm; }
+.back .cover-brand { color: var(--ink); }
+.back p { font-size: 13pt; }
+.back .contact { font-size: 9.5pt; color: var(--muted); }
+
+@media screen {
+  body { background: #e9eaee; }
+  .cover, .intro, .family, .back { width: 210mm; margin: 8mm auto; background-color: #fff; padding: 16mm 14mm; box-shadow: 0 2px 14px rgb(0 0 0 / 0.12); }
+  .cover { background: var(--ink); padding: 22mm 20mm; }
+}

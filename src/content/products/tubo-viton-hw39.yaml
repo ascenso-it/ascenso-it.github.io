@@ -1,0 +1,9 @@
+family: tubing
+order: 100
+name: "Tubo Viton® HW/39"
+summary: "Tubo in fluoroelastomero Viton® per condotta senza pressione di acidi forti, ossidanti, solventi aromatici, clorurati e alcoli."
+material: "Fluoroelastomero Viton®"
+use: "Condotta senza pressione di fluidi aggressivi."
+temperature:
+  min: -10
+  max: 230

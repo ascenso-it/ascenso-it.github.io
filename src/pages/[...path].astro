@@ -1,0 +1,39 @@
+---
+// Every page of the site, in every language, is generated from this one route table:
+// the URL names come from src/i18n/config.ts and each page type has a template in src/views.
+// (The printable catalogue has its own route, src/pages/print/[locale].astro, so its print styles stay separate.)
+import { getCollection } from 'astro:content';
+import { locales, path, type Locale, type PageKey } from '../i18n';
+import Home from '../views/Home.astro';
+import Catalog from '../views/Catalog.astro';
+import Product from '../views/Product.astro';
+import Order from '../views/Order.astro';
+import Company from '../views/Company.astro';
+import Dealers from '../views/Dealers.astro';
+import Guide from '../views/Guide.astro';
+import Contact from '../views/Contact.astro';
+import Terms from '../views/Terms.astro';
+import Privacy from '../views/Privacy.astro';
+
+export async function getStaticPaths() {
+  const products = await getCollection('products');
+  const single: PageKey[] = ['home', 'catalog', 'order', 'company', 'dealers', 'guide', 'contact', 'terms', 'privacy'];
+  return locales.flatMap((locale) => [
+    ...single.map((page) => ({ params: { path: path(locale, page) || undefined }, props: { locale, page } })),
+    ...products.map((p) => ({ params: { path: path(locale, 'product', p.id) }, props: { locale, page: 'product' as PageKey, slug: p.id } })),
+  ]);
+}
+
+interface Props { locale: Locale; page: PageKey; slug?: string }
+const { locale, page, slug } = Astro.props;
+---
+{page === 'home' && <Home locale={locale} />}
+{page === 'catalog' && <Catalog locale={locale} />}
+{page === 'product' && <Product locale={locale} slug={slug!} />}
+{page === 'order' && <Order locale={locale} />}
+{page === 'company' && <Company locale={locale} />}
+{page === 'dealers' && <Dealers locale={locale} />}
+{page === 'guide' && <Guide locale={locale} />}
+{page === 'contact' && <Contact locale={locale} />}
+{page === 'terms' && <Terms locale={locale} />}
+{page === 'privacy' && <Privacy locale={locale} />}

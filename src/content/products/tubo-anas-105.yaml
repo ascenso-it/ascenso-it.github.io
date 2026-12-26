@@ -1,0 +1,13 @@
+family: tubing
+order: 30
+name: "Tubo para ANAS 105®"
+summary: "Tubo in gomma naturale per condotta senza pressione di gas e liquidi in genere, di acidi di media concentrazione, basi e chetoni. Colore beige, superficie esterna liscia."
+material: "Gomma naturale"
+use: "Condotta senza pressione; versione per vuoto."
+temperature:
+  min: -35
+  max: 70
+features:
+  - "Rotolo da 20 m circa"
+todo:
+  - "Il codice 070713 (7x13, per vuoto) è riportato come sul sito attuale: verificare (gli altri iniziano per 09)."

@@ -1,0 +1,117 @@
+---
+import Base from '../layouts/Base.astro';
+import { getCatalog, variantText } from '../lib/catalog';
+import { t, tr, href, type Locale } from '../i18n';
+import site from '../data/site.json';
+import { getShipping, destinations } from '../lib/shipping';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const catalog = await getCatalog();
+const index: Record<string, { s: string; v: string; p: number | null; w: number | null }> = {};
+const names: Record<string, string> = {};
+for (const p of catalog) {
+  names[p.slug] = tr(locale, p.data.name);
+  for (const v of p.variants) index[v.code] = { s: p.slug, v: variantText(v, locale), p: v.priceEur ?? null, w: v.weightG ?? null };
+}
+const keys = ['total', 'noPrices', 'remove', 'sending', 'error', 'invalid', 'successText', 'emailSubject', 'emailIntro', 'mailto'];
+const s: Record<string, string> = Object.fromEntries(keys.map((k) => [k, t(locale, `order.${k}`)]));
+s.qty = t(locale, 'product.qty');
+s.note = t(locale, 'order.thNote');
+s.notePh = t(locale, 'product.notePh');
+s.onRequest = t(locale, 'product.onRequest');
+// Shipping estimate: destinations and rates from src/data/shipping.json (left out when "enabled" is false).
+const shipping = getShipping();
+const ship = shipping.enabled ? shipping : null;
+const places = ship ? destinations(locale) : [];
+if (ship) {
+  for (const k of ['days', 'daysSame', 'dayOne', 'weight', 'line', 'totalWith', 'quote', 'heavy', ...ship.services]) s[`ship_${k}`] = t(locale, `ship.${k}`);
+}
+const endpoint = import.meta.env.PUBLIC_ORDER_ENDPOINT || site.orders.endpoint;
+const shipData = ship && { test: ship.test, packagingGrams: ship.packagingGrams, defaultItemGrams: ship.defaultItemGrams, maxKg: ship.maxKg, services: ship.services, eu: ship.eu, countries: ship.countries, zones: ship.zones };
+const data = JSON.stringify({ index, names, s, endpoint, email: site.email, locale, ship: shipData }).replace(/</g, '\\u003c');
+const minimum = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(site.orders.minimumEur);
+const req = t(locale, 'order.required');
+---
+<Base locale={locale} page="order" title={t(locale, 'order.title')} noindex>
+  <div class="wrap page-head">
+    <h1>{t(locale, 'order.title')}</h1>
+    <p class="lead">{t(locale, 'order.sub')}</p>
+  </div>
+  <div class="wrap" style="padding-bottom:64px">
+    <noscript><p class="note-box">{t(locale, 'order.noscript')} <a href={`mailto:${site.email}`}>{site.email}</a></p></noscript>
+    <div id="order-empty">
+      <p>{t(locale, 'order.empty')}</p>
+      <a class="btn" href={href(locale, 'catalog')}>{t(locale, 'order.emptyCta')}</a>
+    </div>
+    <div id="order-success" class="success" tabindex="-1" hidden>
+      <h2>{t(locale, 'order.successTitle')}</h2>
+      <p></p>
+      <a class="btn" href={href(locale, 'catalog')}>{t(locale, 'order.emptyCta')}</a>
+    </div>
+    <div id="order-full" hidden>
+      {site.orders.testPrices && <p class="todo">{t(locale, 'draft.testPrices')}</p>}
+      <div class="table-scroll">
+        <table class="order-lines">
+          <thead>
+            <tr><th>{t(locale, 'product.code')}</th><th>{t(locale, 'order.thItem')}</th><th>{t(locale, 'order.thQty')}</th><th class="num">{t(locale, 'order.thTotal')}</th><th><span class="sr">{t(locale, 'order.remove')}</span></th></tr>
+          </thead>
+          <tbody id="order-lines"></tbody>
+        </table>
+      </div>
+      <p class="order-total" id="order-total"></p>
+      <p class="small">{t(locale, 'order.minOrder', { amount: minimum })} <button type="button" class="linkbtn" id="order-clear">{t(locale, 'order.clear')}</button></p>
+      {!endpoint && <p class="small">{t(locale, 'order.notConfigured')}</p>}
+
+      {ship && (
+        <section class="ship" aria-labelledby="ship-title">
+          <h2 id="ship-title">{t(locale, 'ship.title')}</h2>
+          <p class="small">{t(locale, 'ship.sub')}</p>
+          {ship.test && <p class="todo">{t(locale, 'draft.testShipping')}</p>}
+          <div class="field">
+            <label for="ship-country">{t(locale, 'ship.country')}</label>
+            <select id="ship-country" autocomplete="off">
+              <option value="">{t(locale, 'ship.choose')}</option>
+              {places.map((c) => <option value={c.code}>{c.name}</option>)}
+              <option value="other">{t(locale, 'ship.other')}</option>
+            </select>
+          </div>
+          <fieldset class="ship-options" id="ship-options" hidden>
+            <legend>{t(locale, 'ship.speed')}</legend>
+            <div id="ship-list"></div>
+          </fieldset>
+          <p id="ship-message" hidden></p>
+          <p class="small" id="ship-weight"></p>
+          <p class="order-total" id="ship-total" aria-live="polite" hidden></p>
+          <p class="small">{t(locale, 'ship.indicative')} <span id="ship-duties" hidden>{t(locale, 'ship.duties')}</span></p>
+        </section>
+      )}
+
+      <form id="order-form" novalidate={false} style="max-width:760px;margin-top:34px">
+        <h2>{t(locale, 'order.formTitle')}</h2>
+        <div class="grid-2">
+          <div class="field"><label for="f-company">{t(locale, 'order.company')} <span class="req" title={req}>*</span></label><input id="f-company" name="company" required maxlength="120" autocomplete="organization" /></div>
+          <div class="field"><label for="f-contact">{t(locale, 'order.contact')} <span class="req" title={req}>*</span></label><input id="f-contact" name="contact" required maxlength="120" autocomplete="name" /></div>
+          <div class="field"><label for="f-email">{t(locale, 'order.email')} <span class="req" title={req}>*</span></label><input id="f-email" name="email" type="email" required maxlength="160" autocomplete="email" /></div>
+          <div class="field"><label for="f-phone">{t(locale, 'order.phone')}</label><input id="f-phone" name="phone" type="tel" maxlength="40" autocomplete="tel" /></div>
+          <div class="field"><label for="f-vat">{t(locale, 'order.vat')}</label><input id="f-vat" name="vat" maxlength="40" /></div>
+          <div class="field"><label for="f-sdi">{t(locale, 'order.sdi')}</label><input id="f-sdi" name="sdi" maxlength="160" /></div>
+        </div>
+        <div class="field"><label for="f-address">{t(locale, 'order.address')}</label><input id="f-address" name="address" maxlength="200" autocomplete="street-address" /></div>
+        <div class="grid-2">
+          <div class="field"><label for="f-zip">{t(locale, 'order.zip')}</label><input id="f-zip" name="zip" maxlength="20" autocomplete="postal-code" /></div>
+          <div class="field"><label for="f-city">{t(locale, 'order.city')}</label><input id="f-city" name="city" maxlength="80" autocomplete="address-level2" /></div>
+        </div>
+        <div class="field"><label for="f-country">{t(locale, 'order.country')} <span class="req" title={req}>*</span></label><input id="f-country" name="country" required maxlength="80" autocomplete="country-name" /></div>
+        <div class="field"><label for="f-notes">{t(locale, 'order.notes')}</label><textarea id="f-notes" name="notes" maxlength="2000"></textarea></div>
+        <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+        <label class="check"><input type="checkbox" name="consent" required /><span>{t(locale, 'order.privacy')} <a href={href(locale, 'privacy')}>{t(locale, 'order.privacyLink')}</a></span></label>
+        <button type="submit" class="btn">{t(locale, 'order.submit')}</button>
+        <p class="status" id="order-status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+  <script type="application/json" id="order-data" set:html={data} />
+  <script>
+    import '../scripts/order.ts';
+  </script>
+</Base>

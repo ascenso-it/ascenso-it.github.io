@@ -1,0 +1,30 @@
+{
+  "name": "Ascenso Articoli Tecnici",
+  "shortName": "Ascenso",
+  "legalName": "Ascenso Articoli Tecnici di Ascenso Paola Simonetta",
+  "founded": 1944,
+  "street": "Via Privata Oslavia 17",
+  "zip": "",
+  "city": "Milano",
+  "country": "IT",
+  "phone": "02 4221371",
+  "phoneIntl": "+39 02 4221371",
+  "fax": "02 4222823",
+  "email": "commerciale@ascenso.it",
+  "website": "www.ascenso.it",
+  "vat": "05098440968",
+  "rea": "MI-1802642",
+  "orders": {
+    "endpoint": "",
+    "minimumEur": 60,
+    "testPrices": true
+  },
+  "units": {
+    "default": { "it": "metric", "en": "metric", "fr": "metric", "de": "metric", "es": "metric", "ko": "metric" }
+  },
+  "currency": {
+    "available": ["EUR", "GBP", "CHF", "USD", "JPY", "SGD", "KRW"],
+    "default": { "it": "EUR", "en": "EUR", "fr": "EUR", "de": "EUR", "es": "EUR", "ko": "KRW" }
+  },
+  "images": { "default": "photo" }
+}

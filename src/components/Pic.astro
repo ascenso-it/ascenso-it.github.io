@@ -1,0 +1,31 @@
+---
+// Shows the picture found for a product or page image (see src/lib/images.ts).
+// A product with both a photo and a drawing gets its own small switch on the picture; it changes that picture only.
+// Which kind shows first is set in site.json (images.default). Other pictures (hero, lab) show one kind, no switch.
+import { Image } from 'astro:assets';
+import { images, type PicKind } from '../lib/images';
+import { t, type Locale } from '../i18n';
+import site from '../data/site.json';
+import Icon from './Icon.astro';
+interface Props { locale: Locale; dir?: 'products' | 'site'; name: string; alt: string; family?: string; sizes?: string; eager?: boolean; class?: string }
+const { locale, dir = 'products', name, alt, family = 'all', sizes = '(min-width: 900px) 440px, 92vw', eager = false, class: cls } = Astro.props;
+const pics = images(dir, name);
+const order: PicKind[] = site.images.default === 'illustration' ? ['illustration', 'photo'] : ['photo', 'illustration'];
+const found = order.filter((k) => pics[k]);
+const both = dir === 'products' && found.length === 2;
+const kinds = both ? found : found.slice(0, 1);
+---
+<div class:list={['pic', cls, both && 'pic-both', kinds.length === 0 && 'pic-empty']} data-show={both ? kinds[0] : undefined}>
+  {kinds.map((k, i) => (
+    <div class={`pic-${k}`}>
+      <Image src={pics[k]!.src} alt={alt} widths={[400, 800, pics[k]!.src.width]} sizes={sizes} loading={eager && i === 0 ? 'eager' : 'lazy'} />
+      {pics[k]!.draft && <span class="pic-badge">{t(locale, 'draft.image')}</span>}
+    </div>
+  ))}
+  {both && (
+    <div class="pic-toggle" role="group" aria-label={t(locale, 'pic.switch')}>
+      {kinds.map((k, i) => <button type="button" data-pic-show={k} aria-pressed={i === 0 ? 'true' : 'false'}>{t(locale, `pic.${k}`)}</button>)}
+    </div>
+  )}
+  {kinds.length === 0 && <Icon name={family} size={56} />}
+</div>

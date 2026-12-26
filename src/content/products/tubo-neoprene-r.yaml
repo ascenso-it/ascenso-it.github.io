@@ -1,0 +1,13 @@
+family: tubing
+order: 130
+name: "Tubo Neoprene/R"
+summary: "Tubo in gomma sintetica, colore arancio e nero, per condotta senza pressione di acidi e solventi in genere (escluso benzolo e solventi affini)."
+material: "Neoprene"
+use: "Condotta senza pressione di acidi e solventi."
+temperature:
+  min: -35
+  max: 85
+features:
+  - "Rotolo da 20 m circa"
+todo:
+  - "Il codice 030811 è abbinato a 5x11 come sul sito attuale: probabile refuso per 8x11, da verificare."

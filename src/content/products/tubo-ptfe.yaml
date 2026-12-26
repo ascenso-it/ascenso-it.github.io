@@ -1,0 +1,7 @@
+family: tubing
+order: 160
+name: "Tubo PTFE"
+summary: "Tubo in PTFE. Per misure diverse, chiedere offerta."
+material: "PTFE"
+todo:
+  - "Il codice 480507 è abbinato a 5x8 come sul sito attuale: verificare la misura."

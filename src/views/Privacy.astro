@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import { isPublic } from '../lib/images';
+import { t, type Locale } from '../i18n';
+import site from '../data/site.json';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const vars = { legalName: site.legalName, address: `${site.street}, ${site.zip} ${site.city}`.replace(',  ', ', '), email: site.email };
+---
+<Base locale={locale} page="privacy" title={t(locale, 'privacy.title')}>
+  <div class="wrap page-head"><h1>{t(locale, 'privacy.title')}</h1></div>
+  <div class="wrap prose">
+    {!isPublic && <p class="todo">{t(locale, 'privacy.draft')}</p>}
+    {Array.from({ length: 7 }, (_, i) => i + 1).map((n) => (
+      <><h2>{t(locale, `privacy.h${n}`)}</h2><p>{t(locale, `privacy.p${n}`, vars)}</p></>
+    ))}
+  </div>
+</Base>

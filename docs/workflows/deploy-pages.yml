@@ -1,0 +1,49 @@
+# Builds the site (pages + PDF catalogues) and publishes it to GitHub Pages.
+# Follows the workflow in Astro's deploy guide: https://docs.astro.build/en/guides/deploy/github/
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Repository variables (Settings > Secrets and variables > Actions > Variables). All optional.
+      SITE_URL: ${{ vars.SITE_URL }}
+      BASE_PATH: ${{ vars.BASE_PATH }}
+      PUBLIC_INDEXABLE: ${{ vars.PUBLIC_INDEXABLE }}
+      PUBLIC_ORDER_ENDPOINT: ${{ vars.PUBLIC_ORDER_ENDPOINT }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Fonts for the Korean PDF catalogue (the print step uses the fonts installed on this machine)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Refresh exchange rates (keeps the committed ones if the ECB feed is unreachable)
+        run: node scripts/update-rates.mjs || echo "rates not refreshed"
+      - name: Install, build (npm run build) and upload
+        uses: withastro/action@v6
+        with:
+          node-version: 22
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

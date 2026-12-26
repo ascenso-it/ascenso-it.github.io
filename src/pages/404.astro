@@ -1,0 +1,33 @@
+---
+// One static 404 page serves every address, so it carries the message in all languages and shows
+// the one that fits the address (/en/…, /fr/…) or, failing that, the visitor's browser language.
+import Base from '../layouts/Base.astro';
+import { locales, localeNames, defaultLocale, t, href } from '../i18n';
+---
+<Base locale={defaultLocale} page="404" title={t(defaultLocale, 'notFound.title')}>
+  <div class="wrap page-head" style="padding-bottom:64px">
+    {locales.map((l) => (
+      <section lang={l} data-notfound={l} hidden={l !== defaultLocale}>
+        <h1>{t(l, 'notFound.title')}</h1>
+        <p class="lead">{t(l, 'notFound.text')}</p>
+        <p><a class="btn" href={href(l, 'home')}>{t(l, 'notFound.cta')}</a></p>
+      </section>
+    ))}
+    <p class="small notranslate" translate="no" style="margin-top:28px">
+      {locales.map((l, i) => <>{i > 0 && ' · '}<a href={href(l, 'home')} lang={l}>{localeNames[l]}</a></>)}
+    </p>
+  </div>
+  <script is:inline define:vars={{ codes: locales, fallback: defaultLocale }}>
+    (function () {
+      var parts = location.pathname.split('/');
+      var pick = codes.find(function (c) { return parts.indexOf(c) > -1; });
+      if (!pick) {
+        var langs = navigator.languages || [navigator.language || ''];
+        for (var i = 0; i < langs.length && !pick; i++) pick = codes.find(function (c) { return langs[i].toLowerCase().indexOf(c) === 0; });
+      }
+      pick = pick || fallback;
+      document.documentElement.lang = pick;
+      document.querySelectorAll('[data-notfound]').forEach(function (el) { el.hidden = el.getAttribute('data-notfound') !== pick; });
+    })();
+  </script>
+</Base>

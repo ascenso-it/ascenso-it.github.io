@@ -1,0 +1,8 @@
+family: tubing
+order: 110
+name: "Tubo Cold"
+summary: "Tubo elastico in Silikone HW/55 con rivestimento in spugna speciale, per condotta senza pressione di liquidi a basse temperature (−60 °C). Particolarmente adatto per criostati."
+material: "Silicone con rivestimento in spugna"
+use: "Criostati, liquidi a bassa temperatura."
+features:
+  - "Confezione da 20 m o multipli"

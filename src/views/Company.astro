@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+import { t, href, type Locale } from '../i18n';
+import site from '../data/site.json';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+---
+<Base locale={locale} page="company" title={t(locale, 'company.title')} description={t(locale, 'company.lead', { year: site.founded })}>
+  <div class="wrap page-head"><h1>{t(locale, 'company.title')}</h1></div>
+  <div class="wrap prose">
+    <p class="lead">{t(locale, 'company.lead', { year: site.founded })}</p>
+    {['p1', 'p2', 'p3', 'p4'].map((k) => <p>{t(locale, `company.${k}`)}</p>)}
+    <p><a class="btn" href={href(locale, 'catalog')}>{t(locale, 'home.ctaCatalog')}</a></p>
+  </div>
+</Base>

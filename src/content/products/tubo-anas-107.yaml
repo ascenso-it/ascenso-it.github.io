@@ -1,0 +1,22 @@
+family: tubing
+order: 40
+featured: true
+name: "Tubo ANAS/107®"
+summary: "Tubo in gomma naturale in mescola speciale, ottenuto da foglia avvolta e vulcanizzata su mandrino. Superficie interna liscia e ben calibrata, superficie esterna a impressione tela. Molto flessibile, con ottima resistenza meccanica, facile da calzare su raccordi e portagomma in vetro."
+material: "Gomma naturale"
+use: "Condotta di gas e liquidi in genere; versione para per vuoto. Sterilizzabile in autoclave."
+temperature:
+  min: -40
+  max: 80
+features:
+  - "Colore beige"
+  - "Rotolo da 12 m; da Ø interno 20 mm rotolo da 20 m"
+  - "Durezza 47 ± 5 Shore A (DIN 53535)"
+  - "Densità 1,07 ± 0,03 g/cm³ (ASTM D297)"
+  - "Carico di rottura > 190 kg/cm² (ASTM D412C)"
+  - "Allungamento a rottura > 600 % (ASTM D412C)"
+  - "ANAS/107® B: tubo bianco per uso alimentare, omologato BAM e rispondente al D.M. 21/03/73 e alle norme FDA. Solo su richiesta."
+related: [tappo-haurio, tappi-conici]
+todo:
+  - "I codici 062030 e 062535 (20x30, 25x35) sono riportati come sul sito attuale: verificare (gli altri iniziano per 04)."
+  - "Sul sito attuale il carico di rottura cita \"ASTM D2412C\": qui D412C, da verificare sulla scheda tecnica."

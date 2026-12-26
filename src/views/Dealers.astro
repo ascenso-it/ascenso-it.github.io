@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import { t, href, pdfHref, type Locale } from '../i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+---
+<Base locale={locale} page="dealers" title={t(locale, 'dealers.title')} description={t(locale, 'dealers.p1')}>
+  <div class="wrap page-head"><h1>{t(locale, 'dealers.title')}</h1></div>
+  <div class="wrap prose">
+    <p class="lead">{t(locale, 'dealers.p1')}</p>
+    <p>{t(locale, 'dealers.p2')}</p>
+    <p class="actions" style="display:flex;gap:12px;flex-wrap:wrap">
+      <a class="btn" href={href(locale, 'contact')}>{t(locale, 'dealers.cta')}</a>
+      <a class="btn btn-ghost" href={pdfHref(locale)}>{t(locale, 'home.ctaPdf')}</a>
+    </p>
+  </div>
+</Base>

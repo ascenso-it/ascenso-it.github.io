@@ -1,0 +1,52 @@
+---
+import { locales, localeNames, t, href, type Locale, type PageKey } from '../i18n';
+import site from '../data/site.json';
+import Logo from './Logo.astro';
+import Icon from './Icon.astro';
+interface Props { locale: Locale; page: PageKey | '404'; slug?: string }
+const { locale, page, slug } = Astro.props;
+const target: PageKey = page === '404' ? 'home' : page;
+const nav: [PageKey, string][] = [
+  ['catalog', 'nav.products'], ['guide', 'nav.guide'], ['company', 'nav.company'], ['dealers', 'nav.dealers'], ['contact', 'nav.contact'],
+];
+---
+<a class="skip" href="#main">{t(locale, 'nav.skip')}</a>
+<aside class="topbar" aria-label={t(locale, 'settings.label')}>
+  <div class="wrap topbar-in">
+    {page !== '404' && <p class="tagline">{t(locale, 'meta.tagline', { year: site.founded })}</p>}
+    <div class="settings notranslate" translate="no">
+      <nav class="langs" aria-label={t(locale, 'settings.language')}>
+        {locales.map((l) => (
+          <a href={href(l, target, slug)} lang={l} hreflang={l} title={localeNames[l]} aria-label={`${l.toUpperCase()} · ${localeNames[l]}`} aria-current={l === locale ? 'true' : undefined}>{l.toUpperCase()}</a>
+        ))}
+      </nav>
+      <div class="seg" role="group" aria-label={t(locale, 'settings.units')}>
+        <button type="button" data-set-units="metric" aria-pressed="true" title={t(locale, 'settings.metric')}>mm</button>
+        <button type="button" data-set-units="imperial" aria-pressed="false" title={t(locale, 'settings.imperial')}>in</button>
+      </div>
+      <label class="cur">
+        <span class="sr">{t(locale, 'settings.currency')}</span>
+        <select data-set-currency>
+          {site.currency.available.map((c) => <option value={c}>{c}</option>)}
+        </select>
+      </label>
+    </div>
+  </div>
+</aside>
+<header class="site-header">
+  <div class="wrap header-in">
+    <a class="brand notranslate" translate="no" href={href(locale, 'home')} aria-label={site.name}><Logo size={34} /><span>ASCENSO</span></a>
+    {page !== '404' && (
+      <>
+        <nav class="mainnav" aria-label={t(locale, 'nav.label')}>
+          {nav.map(([p, key]) => (
+            <a href={href(locale, p)} aria-current={page === p || (p === 'catalog' && page === 'product') ? 'page' : undefined}>{t(locale, key)}</a>
+          ))}
+        </nav>
+        <a class="cartlink" href={href(locale, 'order')}>
+          <Icon name="cart" size={20} /><span>{t(locale, 'nav.cart')}</span><span class="badge" data-cart-count hidden>0</span>
+        </a>
+      </>
+    )}
+  </div>
+</header>

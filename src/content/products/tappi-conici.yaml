@@ -1,0 +1,12 @@
+family: stoppers
+order: 170
+name: "Tappi conici"
+summary: "Tappi conici dal N.1 al N.32 in gomma rossa, gomma bianca, para, neoprene e Silikone. In gomma rossa anche a 1 o 2 fori."
+material: "Gomma rossa, gomma bianca, para, neoprene, silicone"
+use: "Chiusura di vetreria da laboratorio."
+features:
+  - "Codice 1733: serie di 16 tappi in gomma rossa pieni, dal N.1 al N.12 (esclusi N.1B e N.10/1)"
+  - "Codice 241: serie di 15 tappi in gomma rossa a 1 foro, dal N.2 al N.12"
+related: [tubo-anas-107]
+todo:
+  - "Codici riportati come sul sito attuale; da verificare quelli fuori schema: 4001B, 41101, 4011 (silicone) e 2121 (neoprene N.21)."

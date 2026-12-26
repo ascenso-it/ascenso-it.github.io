@@ -1,0 +1,12 @@
+family: tubing
+order: 60
+name: "Tubo Carbo"
+summary: "Tubo in gomma sintetica per mandata a pressione di gas liquefatti. Sottostrato in gomma nera, inserzioni tessili, copertura in gomma blu rigata o bianca liscia."
+material: "Gomma sintetica con inserzioni tessili"
+use: "Mandata a pressione di gas liquefatti."
+temperature:
+  min: -20
+  max: 90
+features:
+  - "A norma UNI-CIG 7140/72, IMQ"
+  - "Confezione da 10 m circa"
