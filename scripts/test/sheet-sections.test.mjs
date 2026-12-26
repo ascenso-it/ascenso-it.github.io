@@ -192,7 +192,7 @@ for (const [name, managed, args] of [['the flag is absent', undefined, []], ['th
 test('the workflow commits every path the pull writes, and only data', () => {
   const step = text(REPO, '.github/workflows/deploy-pages.yml').match(/git add -A -- \\\n([\s\S]*?)\n +if git diff/)[1];
   const paths = step.split(/[\s\\]+/).filter(Boolean);
-  const written = [...SECTION_FILES, 'src/data/variants.csv', 'src/data/pricing.json', 'src/data/shipping.json', 'src/content/products/x.yaml', 'src/assets/products/x.photo.jpg'];
+  const written = [...SECTION_FILES, 'src/data/variants.csv', 'src/data/pricing.json', 'src/data/shipping.json', 'src/data/sheet-images.json', 'src/content/products/x.yaml', 'src/assets/products/x.photo.jpg'];
   for (const f of written) assert.ok(paths.some((p) => f === p || f.startsWith(`${p}/`)), `${f} is not committed`);
   for (const p of paths) assert.ok(written.some((f) => f === p || f.startsWith(`${p}/`)), `${p} is not written by the pull`);
 });

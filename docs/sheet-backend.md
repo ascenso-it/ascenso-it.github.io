@@ -78,6 +78,18 @@ deployment that asks for a Google sign-in and opens only for the sheet's owner a
    its name shows the "draft" badge. When the copy finishes without errors it sets `Immagini solo dal foglio` to Sì:
    from then on the site shows only the pictures named in the sheet, and emptying a cell removes that picture.
    While it is No, pictures named in the sheet replace the site's and the others stay.
+
+   **Swapping a picture.** The name in the `Foto` / `Disegno` cell is the tag, so the cell does not need to change.
+   Put the new file in the folder under the same name, in any of these ways, then publish:
+   - rename the old file (for example `tappo-haurio.photo vecchia.jpg`) or move it to a subfolder, then upload the new
+     one with the original name;
+   - upload the new one and choose "Replace existing file" when Drive asks, or use "Manage versions > Upload new
+     version" on the old one (Drive then keeps the old version itself);
+   - leave both in the folder under the same name: the one changed most recently is used.
+
+   The sheet notices the swap from the Drive file's identity, size and time of last change: `Inizio` and the panel
+   show changes to publish, and automatic publishing, when on, picks it up at night. If Drive names the upload
+   `… (1).jpg` because "Keep both files" was chosen, that file is not the tagged one: rename it.
 7. For a demo, `Manutenzione > Riempi i codici senza giacenza con giacenze di PROVA` gives every code without a stock
    figure an invented one, with a minimum of 5 and 10 days to reorder (only while "Dati di prova" is Sì).
 
@@ -126,7 +138,10 @@ one publish; one confirm and cancel; the restock email; a picture from the Drive
   `Automatica`. Ground rule 3 asks for unverified translations to be visibly draft: the draft banner covers the review
   site, and this needs a decision before the public launch.
 - The number of sections on a page is fixed by its template: the texts can be changed, not added or removed.
-- A picture replaced in Drive under the same file name is not noticed: give the new file a new name.
+- Drive does keep a checksum of each file, but the simple Drive service of Apps Script does not give it, and the
+  advanced one would be a further thing to switch on at install. Identity, size and time of last change find the same
+  swaps; the cost is that renaming a file and renaming it back counts as a change, and that publish downloads it again
+  to find the same picture.
 - A publish whose build fails on GitHub still counts as published for the automatic publishing, which does not try
   again until something else changes. "Com'è andata la pubblicazione?" shows the failure.
 - Exchange rates on the site are those of the last publish; `Cambi` shows today's.

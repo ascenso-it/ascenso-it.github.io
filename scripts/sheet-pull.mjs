@@ -20,6 +20,7 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 class SheetError extends Error {}
 class Unavailable extends Error {}
 
+const IMAGE_RECORD = 'src/data/sheet-images.json';
 const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : undefined);
 const readJson = (file) => {
   const text = read(file);
@@ -89,9 +90,14 @@ async function fetchImage(endpoint, im) {
 
 // one file per product and kind: a real picture wins over a draft, like in src/lib/images.ts
 // with "imagesManaged" the sheet names every product picture, so the others go
+// a picture swapped in Drive keeps its name and may keep its size: the record of which Drive file (id, size, time of
+// the last change) each local picture came from tells when to download it again
 async function planImages(x, root, endpoint, dryRun) {
   const dir = join(root, 'src/assets/products');
   const local = existsSync(dir) ? readdirSync(dir) : [];
+  const recordFile = join(root, IMAGE_RECORD);
+  const known = readJson(recordFile) ?? {};
+  const record = {};
   const wanted = new Map();
   for (const im of x.images) {
     const key = `${im.slug}.${im.kind}`;
@@ -102,9 +108,12 @@ async function planImages(x, root, endpoint, dryRun) {
   for (const [key, im] of wanted) {
     const name = `${key}${im.draft ? '.draft' : ''}.${MIMES[im.mime]}`;
     const file = join(dir, name);
-    if (!(local.includes(name) && statSync(file).size === im.size)) {
+    const was = known[key];
+    const swapped = im.updated !== undefined && was !== undefined && (was.id !== im.id || was.updated !== im.updated);
+    if (!(local.includes(name) && statSync(file).size === im.size) || swapped) {
       writes.push({ file, data: dryRun ? undefined : await fetchImage(endpoint, im) });
     }
+    if (im.updated !== undefined) record[key] = { id: im.id, size: im.size, updated: im.updated };
     const other = new RegExp(`^${im.slug}\\.${im.kind}(\\.draft)?\\.(jpe?g|png|webp|avif)$`);
     for (const f of local) if (f !== name && other.test(f)) removes.push(join(dir, f));
   }
@@ -112,7 +121,11 @@ async function planImages(x, root, endpoint, dryRun) {
     const m = f.match(/^([a-z0-9-]+\.(photo|illustration))(\.draft)?\.(jpe?g|png|webp|avif)$/);
     return m && !wanted.has(m[1]);
   }).map((f) => join(dir, f));
-  return { writes, removes, unlisted };
+  // an older script sends no times: the record then stays as it is
+  const text = JSON.stringify(Object.fromEntries(Object.keys(record).sort().map((k) => [k, record[k]])), null, 1) + '\n';
+  const sends = x.images.some((im) => im.updated !== undefined) || (existsSync(recordFile) && !x.images.length);
+  const notes = sends && text !== (read(recordFile) ?? '{}\n') ? [{ file: recordFile, data: text }] : [];
+  return { writes, removes, unlisted, notes };
 }
 
 async function pull(opt) {
@@ -218,8 +231,9 @@ async function pull(opt) {
 
   if (!opt['no-images']) {
     const img = await planImages(x, root, endpoint, opt['dry-run']);
-    writes.push(...img.writes);
+    writes.push(...img.writes, ...img.notes);
     removes.push(...img.removes, ...img.unlisted);
+    if (img.notes.length && !img.writes.length) summary.push('images: record of the Drive files updated');
     if (img.writes.length) summary.push(`images: ${img.writes.length} ${opt['dry-run'] ? 'to download' : 'saved'}`);
     if (img.removes.length) summary.push(`images: ${img.removes.length} replaced file(s) removed`);
     if (img.unlisted.length) summary.push(`images: ${img.unlisted.length} file(s) no longer in the sheet removed`);

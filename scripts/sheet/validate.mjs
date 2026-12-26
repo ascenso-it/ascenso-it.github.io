@@ -151,6 +151,7 @@ function validateImages(images, { need, list, slugs }) {
     need(typeof im.id === 'string' && /^[A-Za-z0-9_-]+$/.test(im.id), where, `the file id ${show(im.id)} is not a Drive file id`);
     need(Object.hasOwn(MIMES, im.mime), where, `file type ${show(im.mime)} is not accepted (use JPG, PNG or WebP)`);
     need(Number.isInteger(im.size) && im.size > 0 && im.size <= MAX_IMAGE, where, `the file must be between 1 byte and 15 MB (got ${show(im.size)} bytes)`);
+    need(im.updated === undefined || (Number.isInteger(im.updated) && im.updated > 0), where, `the time of the last change ${show(im.updated)} is not a time`);
     const key = show([im.slug, im.kind, im.draft]);
     need(!seen.has(key), where, `there are two ${im.draft ? 'draft ' : ''}files for this product and kind, keep one`);
     seen.add(key);

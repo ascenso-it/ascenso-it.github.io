@@ -407,7 +407,7 @@ const TABS = {
       { key: 'howto', header: 'Istruzioni d’uso', type: 'list', width: 320, note: 'Un passaggio per riga. Per andare a capo nella cella: Alt + Invio (Mac: Cmd + Invio).' },
       { key: 'related', header: 'Prodotti collegati', type: 'slugs', width: 220, note: 'Identificativi di altri prodotti da suggerire, uno per riga.' },
       { key: 'todo', header: 'Da verificare', type: 'list', width: 320, note: 'Appunti, uno per riga. Compaiono nella versione di prova del sito, che chiunque abbia l’indirizzo può aprire.' },
-      { key: 'photo', header: 'Foto', type: 'text', width: 240, note: 'Nome del file nella cartella delle immagini (per esempio haurio.jpg) oppure il link di Drive. Se la foto non è quella vera del prodotto, il nome del file deve contenere .draft (haurio.draft.jpg).' },
+      { key: 'photo', header: 'Foto', type: 'text', width: 240, note: 'Nome del file nella cartella delle immagini (per esempio haurio.jpg) oppure il link di Drive. Se la foto non è quella vera del prodotto, il nome del file deve contenere .draft (haurio.draft.jpg). Per cambiare una foto non serve toccare questa cella: in Drive rinominare la vecchia (per esempio "haurio vecchia.jpg") o spostarla in un’altra cartella, caricare la nuova con lo stesso nome di prima, poi pubblicare.' },
       { key: 'illustration', header: 'Disegno', type: 'text', width: 240, note: 'Come per la foto: nome del file nella cartella delle immagini oppure link di Drive.' },
     ],
   },
@@ -584,7 +584,7 @@ const SETTINGS = [
   { key: 'imagesFromSheet', label: 'Immagini solo dal foglio', type: 'yesno', start: false, note: 'Sì = il sito mostra SOLO le immagini scritte nelle colonne Foto e Disegno della scheda Prodotti: un prodotto con la cella vuota resta senza immagine. No = le immagini scritte qui sostituiscono quelle del sito, le altre restano. Diventa Sì da solo quando "Copia le immagini del sito in Drive" finisce senza errori.' },
   { key: 'safetyDays', label: 'Margine di sicurezza (giorni)', type: 'num', start: 7, note: 'L’avviso di riordino arriva con questo anticipo in più rispetto ai giorni di riordino.' },
   { key: 'siteUrl', label: 'Indirizzo del sito', type: 'text', start: 'https://ascenso-it.github.io', note: 'Da qui "Importa i dati dal sito" legge i dati.' },
-  { key: 'autoPublish', label: 'Pubblicazione automatica', type: 'yesno', start: false, note: 'Sì = ogni mattina, se nelle schede è cambiato qualcosa e i dati sono a posto, il sito si pubblica da solo. Se c’è qualcosa da correggere arriva un’email. No = si pubblica solo con il pulsante. Un’immagine sostituita in Drive con lo stesso nome non conta come modifica.' },
+  { key: 'autoPublish', label: 'Pubblicazione automatica', type: 'yesno', start: false, note: 'Sì = ogni mattina, se nelle schede è cambiato qualcosa e i dati sono a posto, il sito si pubblica da solo. Se c’è qualcosa da correggere arriva un’email. No = si pubblica solo con il pulsante. Conta anche un’immagine sostituita in Drive con lo stesso nome.' },
 ];
 
 const COUNTRY_NAMES = {
@@ -991,13 +991,14 @@ function findImages_(products, folder) {
       if (!folderOpen) return;
       const found = byName[w.value.toLowerCase()] || [];
       if (!found.length) return wrong('il file "' + w.value + '" non è nella cartella delle immagini. Controllare il nome, compresa la parte finale (.jpg, .png).');
-      if (found.length > 1) return wrong('nella cartella ci sono ' + found.length + ' file di nome "' + w.value + '". Tenerne uno solo.');
-      file = found[0];
+      // two files with one name: the newer one is the replacement, the older one is waiting to be archived
+      file = found.slice().sort(function (a, b) { return b.getLastUpdated().getTime() - a.getLastUpdated().getTime(); })[0];
     }
     const mime = file.getMimeType(), size = file.getSize();
     if (IMAGE_TYPES.indexOf(mime) < 0) return wrong('"' + file.getName() + '" non è un’immagine JPG, PNG o WebP.');
     if (size > MAX_IMAGE_BYTES) return wrong('"' + file.getName() + '" è troppo grande (massimo 15 MB).');
-    images.push({ slug: w.p.slug, kind: w.kind, draft: /\.draft(\.|$)/i.test(file.getName()), id: file.getId(), name: file.getName(), mime: mime, size: size });
+    // id + size + time of the last change tell the build when a picture was swapped, even under the same name
+    images.push({ slug: w.p.slug, kind: w.kind, draft: /\.draft(\.|$)/i.test(file.getName()), id: file.getId(), name: file.getName(), mime: mime, size: size, updated: file.getLastUpdated().getTime() });
   });
   return { images: images, problems: problems };
 }
@@ -1063,8 +1064,23 @@ function fingerprint_(book, data) {
   if (!out) return '';
   delete out.at;
   const pictures = data.products.rows.map(function (p) { return [p.slug, p.photo, p.illustration]; });
-  const text = JSON.stringify([out, pictures, settings_(book).imagesFolder]);
+  const text = JSON.stringify([out, pictures, settings_(book).imagesFolder, pictureStates_(book, data)]);
   return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8));
+}
+
+/**
+ * Which file stands behind each picture named in the sheet, so that a picture swapped in Drive counts as a change to
+ * publish. Looking into the folder takes a moment, so the answer is kept for a few minutes.
+ */
+function pictureStates_(book, data) {
+  if (!data.products.rows.some(function (p) { return p.photo || p.illustration; })) return '';
+  const cache = CacheService.getScriptCache();
+  let state = cache.get('picture-states');
+  if (state === null) {
+    state = JSON.stringify(findImages_(data.products.rows, settings_(book).imagesFolder).images.map(function (i) { return [i.slug, i.kind, i.id, i.size, i.updated]; }));
+    cache.put('picture-states', state, 300);
+  }
+  return state;
 }
 
 /** Writes in "Inizio" whether something waits to be published or translated, and returns both. */
@@ -2211,6 +2227,7 @@ function publish_(alreadyTranslated) {
   const problems = findProblems_(book);
   if (problems.length) return { ok: false, message: 'Non ho pubblicato: il sito resta com’era. Correggere questi punti e riprovare:\n\n' + problemsText_(problems), problems: problems.length };
   if (!property_('GITHUB_TOKEN')) return { ok: false, message: NO_TOKEN };
+  CacheService.getScriptCache().remove('picture-states');
   const data = readAll_(book), print = fingerprint_(book, data);
   const res = github_('post', '/dispatches', { ref: 'main' });
   if (res.code < 200 || res.code > 299) return { ok: false, message: 'Non ho pubblicato: il sito resta com’era. ' + githubError_(res.code) };
@@ -2225,6 +2242,7 @@ function publish_(alreadyTranslated) {
 
 /** Every morning, when "Pubblicazione automatica" is on: publishes what changed, or says by email why it could not. */
 function autoPublish_(book) {
+  CacheService.getScriptCache().remove('picture-states');
   if (!settings_(book).autoPublish || !updateProgress_(book).changed) return;
   const result = publish_(true);
   if (result.ok) return;

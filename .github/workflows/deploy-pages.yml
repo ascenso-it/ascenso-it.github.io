@@ -57,7 +57,7 @@ jobs:
         run: |
           git add -A -- \
             src/content/products src/assets/products \
-            src/data/variants.csv src/data/pricing.json src/data/shipping.json src/data/site.json \
+            src/data/variants.csv src/data/pricing.json src/data/shipping.json src/data/site.json src/data/sheet-images.json \
             src/data/elastomer-guide.csv src/data/materials.json src/data/testimonials.json \
             src/i18n/ui src/i18n/catalog src/i18n/guide
           if git diff --cached --quiet; then

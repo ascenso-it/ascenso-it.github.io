@@ -251,7 +251,7 @@ For anyone changing templates or scripts; content edits do not need this.
 - **Money.** `data-eur` spans are reformatted in the browser. Quantity discounts are pure functions in
   `src/lib/pricing.ts`, used by the build and by the order page.
 - **Sheet.** `scripts/sheet-pull.mjs` (checks in `scripts/sheet/validate.mjs`) writes the data files from the office
-  sheet; `src/pages/data/seed.json.ts` is the reverse; `src/scripts/stock.ts` shows live stock. Shapes:
+  sheet, and `src/data/sheet-images.json`, its record of which Drive file each picture came from; `src/pages/data/seed.json.ts` is the reverse; `src/scripts/stock.ts` shows live stock. Shapes:
   `docs/sheet-contract.md`.
 - **Cart.** `src/scripts/cart.ts` keeps the request in localStorage (`ascenso.cart.v1`), `src/scripts/order.ts` runs the
   order page and the shipping estimate (data validated by `src/lib/shipping.ts`), and `src/scripts/send.ts` posts to
@@ -301,7 +301,7 @@ Last full local pass: 25 Dec 2026, on a fresh copy installed with `npm ci`.
 - **GitHub Pages:** `deploy-pages.yml` has run on GitHub (26 Dec 2026); every page in the sitemap loads on the live site.
 - **Order requests on Google:** an order and a contact message sent from the live site reached the first version of
   `Code.gs`, filled the Google Sheet and were confirmed by email (26 Dec 2026).
-- **Sheet back end, locally only (26 Dec 2026):** `npm test` (126 tests: discount rule, sheet pull including refusals
+- **Sheet back end, locally only (26 Dec 2026):** `npm test` (130 tests: discount rule, sheet pull including refusals
   and pictures, and the extended `Code.gs` on a stand-in for Google's services); type check, build and translation
   check with it in place; `/data/seed.json` pulled back through `sheet-pull.mjs` changes two number formats and nothing
   else; discounts, currency markup and stock wording checked in a headless browser at desktop and phone width against

@@ -46,7 +46,8 @@ POST is unchanged (order requests and contact messages).
     "rates": [ { "zone": "it", "service": "standard", "daysMin": 5, "daysMax": 5, "upToKg": 3, "priceEur": 10.3 } ]
   },
   "images": [                    // empty in seed.json
-    { "slug": "tappo-haurio", "kind": "photo", "draft": false, "id": "<Drive id>", "name": "…", "mime": "image/jpeg", "size": 123456 }
+    { "slug": "tappo-haurio", "kind": "photo", "draft": false, "id": "<Drive id>", "name": "…", "mime": "image/jpeg", "size": 123456,
+      "updated": 1798300000000 }   // optional: when the Drive file last changed, in ms
   ],
   "pictures": [                  // seed.json only: files in src/assets/products, for the sheet's "copy the pictures" command
     { "slug": "tappo-haurio", "kind": "photo", "draft": true, "name": "tappo-haurio.photo.draft.jpg" }
@@ -71,6 +72,9 @@ cents. No matching row, or no base price: the base price. A product opts out of 
 - `src/data/shipping.json`: today's structure (`zones.<zone>.<service> = { days: [min, max], steps: [[upToKg, priceEur]] }`), keeping `about`/`source`/`checked`.
 - `src/content/products/<slug>.yaml`: today's fields.
 - `src/assets/products/<slug>.<photo|illustration>[.draft].<ext>`: images listed in `images`.
+- `src/data/sheet-images.json`: for each picture, the Drive file it came from (`id`, `size`, `updated`). A picture is
+  downloaded again when its file is missing, its size differs, or its `id` or `updated` differ from this record: that
+  is how a picture swapped in Drive under the same name reaches the site. Written only when the export sends `updated`.
 
 ## Second part: the rest of the site (all sections optional)
 

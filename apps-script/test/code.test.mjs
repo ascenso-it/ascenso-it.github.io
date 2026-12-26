@@ -164,8 +164,8 @@ test('images: only files named in the sheet are served', () => {
   w.set('Prodotti', 3, 'Disegno', 'https://drive.google.com/file/d/file-bbbbbbbbbb/view');
   assert.deepEqual(w.get({ q: 'image', id: 'file-secret0000' }), { ok: false, error: 'not_found' });
   assert.deepEqual(w.get({ q: 'export' }).images, [
-    { slug: 'tubo-a', kind: 'photo', draft: true, id: 'file-aaaaaaaaaa', name: 'a.draft.jpg', mime: 'image/jpeg', size: 3 },
-    { slug: 'tappo-b', kind: 'illustration', draft: false, id: 'file-bbbbbbbbbb', name: 'B.png', mime: 'image/png', size: 3 },
+    { slug: 'tubo-a', kind: 'photo', draft: true, id: 'file-aaaaaaaaaa', name: 'a.draft.jpg', mime: 'image/jpeg', size: 3, updated: 1000 },
+    { slug: 'tappo-b', kind: 'illustration', draft: false, id: 'file-bbbbbbbbbb', name: 'B.png', mime: 'image/png', size: 3, updated: 1001 },
   ]);
   assert.deepEqual(w.get({ q: 'image', id: 'file-aaaaaaaaaa' }), { ok: true, name: 'a.draft.jpg', mime: 'image/jpeg', size: 3, base64: 'AQID' });
   assert.deepEqual(w.get({ q: 'image', id: 'file-secret0000' }), { ok: false, error: 'not_found' });
@@ -551,4 +551,32 @@ test('pictures: a complete copy makes the sheet the only source of pictures', ()
   assert.equal(w.cell('Impostazioni', w.rowOf('Impostazioni', 'Voce', 'Immagini solo dal foglio'), 'Valore'), 'Sì');
   const out = w.get({ q: 'export' });
   assert.deepEqual([out.imagesManaged, out.images.length], [true, 2]);
+});
+
+test('pictures: a file swapped in Drive under the same name is used and counts as a change to publish', () => {
+  const w = ready();
+  w.props.GITHUB_TOKEN = 'x';
+  w.set('Impostazioni', w.rowOf('Impostazioni', 'Voce', 'Cartella immagini'), 'Valore', 'https://drive.google.com/drive/folders/folder12345');
+  w.file('file-old0000000', 'haurio.jpg', 'image/jpeg', [1, 2, 3], 5000);
+  w.set('Prodotti', 2, 'Foto', 'haurio.jpg');
+  const picture = () => { const i = w.get({ q: 'export' }).images[0]; return [i.id, i.size, i.updated]; };
+  const changed = () => { w.cache.clear(); return w.g.pannello('home').changed; };
+  assert.deepEqual(picture(), ['file-old0000000', 3, 5000]);
+  assert.equal(w.g.pubblica().ok, true);
+  assert.equal(changed(), false);
+  // a second file with the same name, uploaded later: the newer one is the picture, and nothing is blocked
+  w.file('file-new0000000', 'haurio.jpg', 'image/jpeg', [9, 9, 9, 9], 9000);
+  assert.deepEqual(plain(w.g.controllaDati()), []);
+  assert.deepEqual(picture(), ['file-new0000000', 4, 9000]);
+  assert.equal(changed(), true);
+  assert.equal(w.g.pubblica().ok, true);
+  assert.equal(changed(), false);
+  // the old one archived under another name: same result
+  w.files.find((f) => f.getId() === 'file-old0000000').getName = () => 'haurio vecchia.jpg';
+  assert.deepEqual(picture(), ['file-new0000000', 4, 9000]);
+  assert.equal(changed(), false);
+  // a new version of the same file (same id, same size): only the time of the last change moves
+  w.files.find((f) => f.getId() === 'file-new0000000').getLastUpdated = () => new Date(12000);
+  assert.deepEqual(picture(), ['file-new0000000', 4, 12000]);
+  assert.equal(changed(), true);
 });

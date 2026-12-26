@@ -195,6 +195,7 @@ export function makeWorld({ sender = 'owner@example.com', runner = 'owner@exampl
   w.get = (parameter) => JSON.parse(context.doGet({ parameter }).body);
   w.post = (data) => JSON.parse(context.doPost({ postData: { contents: JSON.stringify(data) } }).body);
   w.dump = () => JSON.stringify([w.sheets.map((s) => [s.name, [...s.cells]]), w.props, w.mails.length, w.fetches.length, w.triggers.length, w.sidebars.length]);
-  w.file = (id, name, mimeType = 'image/jpeg', bytes = [1, 2, 3]) => w.files.push({ getId: () => id, getName: () => name, getMimeType: () => mimeType, getSize: () => bytes.length, isTrashed: () => false, getBlob: () => ({ getBytes: () => bytes }) });
+  // updated: time of the last change in Drive, in ms; later files are newer unless given
+  w.file = (id, name, mimeType = 'image/jpeg', bytes = [1, 2, 3], updated = 1000 + w.files.length) => w.files.push({ getId: () => id, getName: () => name, getMimeType: () => mimeType, getSize: () => bytes.length, isTrashed: () => false, getLastUpdated: () => new Date(updated), getBlob: () => ({ getBytes: () => bytes }) });
   return w;
 }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO, exportFromRepo, readCsv, readData, readProducts, seedRoot } from './fixtures/current.mjs';
@@ -224,3 +224,51 @@ for (const [name, [entry, reply, message]] of Object.entries(badImages)) {
     assert.deepEqual(snapshot(root), before);
   });
 }
+
+test('a picture swapped in Drive under the same name and size is downloaded again', async () => {
+  const { root, dir, answer } = imageSetup({ updated: 5000 });
+  const record = () => JSON.parse(readFileSync(join(root, 'src/data/sheet-images.json'), 'utf8'));
+  const x = answer(new URLSearchParams('q=export'));
+  // same number of bytes, other content: only the Drive file's time (or id) can tell
+  let bytes = picture;
+  const other = Buffer.from(picture);
+  other[other.length - 1] ^= 0xff;
+  const s = await server((q) => (q.get('q') === 'export' ? x : { ...answer(q), base64: bytes.toString('base64') }));
+  const pull = async () => { const res = await run(['--out', root], s.url); assert.equal(res.code, 0, res.out); return res.out; };
+  await pull();
+  assert.deepEqual(record(), { [`${slug}.photo`]: { id: 'abc_123', size: picture.length, updated: 5000 } });
+  assert.match(await pull(), /nothing changed/);
+  // a new version of the same Drive file
+  bytes = other;
+  x.images[0].updated = 9000;
+  assert.match(await pull(), /images: 1 saved/);
+  assert.deepEqual(readFileSync(join(dir, `${slug}.photo.jpg`)), other);
+  assert.equal(record()[`${slug}.photo`].updated, 9000);
+  assert.match(await pull(), /nothing changed/);
+  // another Drive file under the same name
+  bytes = picture;
+  x.images[0].id = 'def_456';
+  const s2 = await server((q) => (q.get('q') === 'export' ? x : { ok: true, mime: 'image/jpeg', size: picture.length, base64: picture.toString('base64') }));
+  const res = await run(['--out', root], s2.url);
+  s.close();
+  s2.close();
+  assert.equal(res.code, 0, res.out);
+  assert.deepEqual(readFileSync(join(dir, `${slug}.photo.jpg`)), picture);
+  assert.equal(record()[`${slug}.photo`].id, 'def_456');
+});
+
+test('a script that sends no times for pictures keeps working, and writes no record', async () => {
+  const { root, answer } = imageSetup();
+  const s = await server(answer);
+  const res = await run(['--out', root], s.url);
+  s.close();
+  assert.equal(res.code, 0, res.out);
+  assert.equal(existsSync(join(root, 'src/data/sheet-images.json')), false);
+});
+
+test('refuses an image whose time of the last change is not a time', async () => {
+  const { root, answer } = imageSetup({ updated: 'ieri' });
+  const res = await run(['--out', root, '--from', exportFile(answer(new URLSearchParams('q=export')))]);
+  assert.equal(res.code, 1);
+  assert.match(res.out, /time of the last change/);
+});
