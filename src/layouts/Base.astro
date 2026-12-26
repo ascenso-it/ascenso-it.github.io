@@ -14,6 +14,7 @@ import { locales, t, href, withBase, type Locale, type PageKey } from '../i18n';
 import { isPublic } from '../lib/images';
 import site from '../data/site.json';
 import rates from '../data/rates.json';
+import pricing from '../data/pricing.json';
 
 interface Props { locale: Locale; page: PageKey | '404'; slug?: string; title?: string; description?: string; noindex?: boolean }
 const { locale, page, slug, title, description, noindex = false } = Astro.props;
@@ -58,7 +59,7 @@ const json = (data: unknown) => JSON.stringify(data).replace(/</g, '\\u003c');
     <main id="main"><slot /></main>
     <Footer locale={locale} />
     <div class="toast" role="status" aria-live="polite" data-toast hidden></div>
-    <script type="application/json" id="fx" set:html={json(rates)} />
+    <script type="application/json" id="fx" set:html={json({ ...rates, markupPct: pricing.fxMarkupPct })} />
     <script>
       import '../scripts/site.ts';
       import '../scripts/cart.ts';

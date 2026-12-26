@@ -28,6 +28,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Node, for the scripts that run before the build
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      # Needs no installed packages. Does nothing until the sheet is set up; fails the run when the sheet has an error,
+      # so that a publish shows as failed instead of quietly putting old data online.
+      - name: Fetch the catalogue data from the Google Sheet
+        run: node scripts/sheet-pull.mjs
       - name: Fonts for the Korean PDF catalogue (the print step uses the fonts installed on this machine)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
       - name: Refresh exchange rates (keeps the committed ones if the ECB feed is unreachable)

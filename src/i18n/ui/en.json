@@ -7,7 +7,7 @@
     "banner": "Draft for internal review: copy, translations, images and data are still to be checked.",
     "image": "Draft",
     "todo": "To check before publishing",
-    "testPrices": "Test prices, entered only to try out the order request: these are not the real prices.",
+    "testPrices": "Test prices, discounts and stock figures, entered only to try out the order request: these are not the real figures.",
     "testShipping": "Test shipping rates and weights, entered only to try out the calculator: these are not real figures."
   },
   "nav": {
@@ -109,6 +109,9 @@
     "price": "Price",
     "onRequest": "on request",
     "priceNote": "Prices exclude VAT. Amounts in currencies other than the euro are indicative, at the ECB rate of {date}; invoices are issued in euros.",
+    "priceNoteMarkup": "Prices exclude VAT. Amounts in currencies other than the euro are indicative, at the ECB rate of {date} plus {pct} for currency conversion; invoices are issued in euros.",
+    "breaks": "Quantity discounts per code:",
+    "break": "{qty}+ {value}",
     "temperature": "Working temperature",
     "material": "Material",
     "use": "Use",
@@ -159,6 +162,7 @@
     "total": "Indicative total, excluding VAT and shipping",
     "noPrices": "We will confirm prices and availability by email.",
     "minOrder": "Minimum order {amount}, unless otherwise agreed.",
+    "discounted": "Quantity discount: {price} each",
     "formTitle": "Your details",
     "company": "Company or institution",
     "contact": "Full name",
@@ -186,6 +190,18 @@
     "emailSubject": "Order request from the website",
     "emailIntro": "Hello, I would like a quote for the following items:",
     "noscript": "The online order request needs JavaScript. You can also email your item codes and quantities to"
+  },
+  "stock": {
+    "label": "Availability",
+    "inStock": "{n} in stock",
+    "lineIn": "In stock",
+    "ships": "Ships in about {n} days",
+    "shipsOne": "Ships in about 1 day",
+    "out": "Out of stock: you can still request it",
+    "partial": "Only {x} in stock: the rest ships in about {n} days",
+    "partialOne": "Only {x} in stock: the rest ships in about 1 day",
+    "partialUnknown": "Only {x} in stock: we will confirm when the rest can ship",
+    "shown": "Stock availability is now shown."
   },
   "ship": {
     "title": "Shipping estimate",

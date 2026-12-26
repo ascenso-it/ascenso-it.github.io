@@ -4,10 +4,19 @@ import { t, tr, type Locale } from '../i18n';
 import type { VariantGroup } from '../lib/catalog';
 import { unitLabels } from '../lib/units';
 import M from './M.astro';
-interface Props { locale: Locale; group: VariantGroup; slug: string; productName: string; print?: boolean }
-const { locale, group, slug, productName, print = false } = Astro.props;
+import pricing from '../data/pricing.json';
+import { breaks, tiersFor, type Tier } from '../lib/pricing';
+interface Props { locale: Locale; group: VariantGroup; slug: string; productName: string; print?: boolean; stock?: boolean }
+const { locale, group, slug, productName, print = false, stock = false } = Astro.props;
 const unit = (k: string) => (k === 'volume_ml' ? unitLabels.volume : unitLabels.length);
 const eur = (n: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(n);
+// Quantity breaks: one line under the table when every priced code has the same, else under each price.
+const rowBreaks = group.rows.map((v) => (group.hasPrice ? breaks(v.priceEur, tiersFor(pricing.tiers as Tier[], slug, v.code)) : []));
+const keys = new Set(group.rows.flatMap((v, i) => (v.priceEur === undefined ? [] : [JSON.stringify(rowBreaks[i].map((r) => [r.minQty, r.discountPct, r.priceEur]))])));
+const shared = keys.size === 1 ? (rowBreaks.find((b) => b.length) ?? []) : [];
+const pct = (n: number) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(-n / 100);
+const [before, after] = t(locale, 'product.break').split('{value}');
+const parts = (r: Tier) => ({ before: before.replace('{qty}', String(r.minQty)), after: after.replace('{qty}', String(r.minQty)) });
 ---
 <div class="table-scroll">
   <table class="variants">
@@ -19,11 +28,12 @@ const eur = (n: number) => new Intl.NumberFormat(locale, { style: 'currency', cu
           <th class="num">{t(locale, `dims.${k}`)} <span class="unit">(<span class="u" data-m={unit(k).m} data-i={unit(k).i}>{unit(k).m}</span>)</span></th>
         ))}
         {group.hasPrice && <th class="num">{t(locale, 'product.price')}</th>}
+        {stock && !print && <th data-stock-col hidden>{t(locale, 'stock.label')}</th>}
         {!print && <th class="num">{t(locale, 'product.qty')}</th>}
       </tr>
     </thead>
     <tbody>
-      {group.rows.map((v) => (
+      {group.rows.map((v, i) => (
         <tr data-row>
           <td class="mono notranslate c-code" translate="no">{v.code}</td>
           {group.hasLabel && <td class="wrapcell c-label">{tr(locale, v.label)}</td>}
@@ -40,7 +50,15 @@ const eur = (n: number) => new Intl.NumberFormat(locale, { style: 'currency', cu
             </td>
           ))}
           {group.hasPrice && (
-            <td class="num c-price">{v.priceEur === undefined ? t(locale, 'product.onRequest') : <span data-eur={v.priceEur}>{eur(v.priceEur)}</span>}</td>
+            <td class="num c-price">
+              {v.priceEur === undefined ? t(locale, 'product.onRequest') : <span data-eur={v.priceEur}>{eur(v.priceEur)}</span>}
+              {!shared.length && rowBreaks[i].map((r) => (
+                <span class="sub break">{parts(r).before}{r.priceEur != null ? <span data-eur={r.priceEur}>{eur(r.priceEur)}</span> : pct(r.discountPct ?? 0)}{parts(r).after}</span>
+              ))}
+            </td>
+          )}
+          {stock && !print && (
+            <td class="c-stock" data-stock={v.code} hidden><span class="cell-label">{t(locale, 'stock.label')}: </span><span data-stock-text></span></td>
           )}
           {!print && (
             <td class="c-add">
@@ -56,3 +74,11 @@ const eur = (n: number) => new Intl.NumberFormat(locale, { style: 'currency', cu
     </tbody>
   </table>
 </div>
+{shared.length > 0 && (
+  <p class="small breaks">
+    {t(locale, 'product.breaks')}{' '}
+    {shared.map((r, i) => (
+      <>{i > 0 && ' · '}<span class="break">{parts(r).before}{r.priceEur != null ? <span data-eur={r.priceEur}>{eur(r.priceEur)}</span> : pct(r.discountPct ?? 0)}{parts(r).after}</span></>
+    ))}
+  </p>
+)}

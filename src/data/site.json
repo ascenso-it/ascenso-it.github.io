@@ -15,9 +15,7 @@
   "vat": "05098440968",
   "rea": "MI-1802642",
   "orders": {
-    "endpoint": "",
-    "minimumEur": 60,
-    "testPrices": true
+    "endpoint": ""
   },
   "units": {
     "default": { "it": "metric", "en": "metric", "fr": "metric", "de": "metric", "es": "metric", "ko": "metric" }

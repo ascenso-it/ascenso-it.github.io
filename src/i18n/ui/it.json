@@ -7,7 +7,7 @@
     "banner": "Bozza per revisione interna: testi, traduzioni, immagini e dati sono da verificare.",
     "image": "Bozza",
     "todo": "Da verificare prima della pubblicazione",
-    "testPrices": "Prezzi di prova, inseriti solo per collaudare la richiesta d’ordine: non sono i prezzi reali.",
+    "testPrices": "Prezzi, sconti e disponibilità di prova, inseriti solo per collaudare la richiesta d’ordine: non sono i valori reali.",
     "testShipping": "Tariffe di spedizione e pesi di prova, inseriti solo per provare il calcolo: non sono valori reali."
   },
   "nav": {
@@ -109,6 +109,9 @@
     "price": "Prezzo",
     "onRequest": "su richiesta",
     "priceNote": "Prezzi IVA esclusa. Gli importi in valute diverse dall’euro sono indicativi, al cambio BCE del {date}; la fatturazione è in euro.",
+    "priceNoteMarkup": "Prezzi IVA esclusa. Gli importi in valute diverse dall’euro sono indicativi, al cambio BCE del {date} più un ricarico del {pct} per la conversione; la fatturazione è in euro.",
+    "breaks": "Sconti quantità per codice:",
+    "break": "da {qty} pz {value}",
     "temperature": "Temperatura d’esercizio",
     "material": "Materiale",
     "use": "Impiego",
@@ -159,6 +162,7 @@
     "total": "Totale indicativo, IVA e spedizione escluse",
     "noPrices": "Prezzi e disponibilità vi saranno confermati per email.",
     "minOrder": "Ordine minimo {amount}, salvo accordi particolari.",
+    "discounted": "Sconto quantità: {price} cad.",
     "formTitle": "I vostri dati",
     "company": "Azienda o ente",
     "contact": "Nome e cognome",
@@ -186,6 +190,18 @@
     "emailSubject": "Richiesta d’ordine dal sito",
     "emailIntro": "Buongiorno, vorrei ricevere un’offerta per i seguenti articoli:",
     "noscript": "Per la richiesta online serve JavaScript. In alternativa, inviate codici e quantità a"
+  },
+  "stock": {
+    "label": "Disponibilità",
+    "inStock": "{n} in magazzino",
+    "lineIn": "Disponibile in magazzino",
+    "ships": "Spedizione in circa {n} giorni",
+    "shipsOne": "Spedizione in circa 1 giorno",
+    "out": "Esaurito: potete comunque richiederlo",
+    "partial": "Solo {x} in magazzino: il resto è spedito in circa {n} giorni",
+    "partialOne": "Solo {x} in magazzino: il resto è spedito in circa 1 giorno",
+    "partialUnknown": "Solo {x} in magazzino: vi confermeremo quando spediremo il resto",
+    "shown": "Le disponibilità di magazzino sono ora indicate."
   },
   "ship": {
     "title": "Stima della spedizione",

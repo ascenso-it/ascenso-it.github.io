@@ -18,9 +18,11 @@ npm run build        # site in dist/ plus dist/downloads/*.pdf
 npm run preview      # serve dist/ locally
 npm run check        # type and template check
 npm run i18n:check   # what is still untranslated, per language
+npm test             # unit tests: discounts, sheet sync, Apps Script on a stand-in for Google
+npm run sheet:pull   # copy the office sheet's data into the files here (see docs/sheet-backend.md)
 ```
 
-Before committing, run `npm run check && npm run build && npm run i18n:check` (the type check must be clean), then open
+Before committing, run `npm run check && npm run build && npm run i18n:check && npm test` (the type check must be clean), then open
 the pages you touched.
 
 No Chrome on this machine? `PDF_OPTIONAL=1 npm run build` builds the site without the PDFs.
@@ -35,7 +37,8 @@ the "Download PDF" links in `npm run dev` open the print layout (`/print/it/`, `
 |---|---|
 | A product's text (Italian) | `src/content/products/<slug>.yaml` |
 | Sizes, item codes, prices | `src/data/variants.csv` (one row per code; opens in Excel/Numbers; separator `;`) |
-| Company name, address, phone, minimum order, currencies | `src/data/site.json` |
+| Company name, address, phone, currencies | `src/data/site.json` |
+| Minimum order, quantity discounts, currency markup, test-price switch | `src/data/pricing.json` |
 | Interface text and page copy | `src/i18n/ui/<language>.json` |
 | Translations of product text | `src/i18n/catalog/<language>.json` (keyed by the Italian text) |
 | Chemical resistance table | `src/data/elastomer-guide.csv`, names translated in `src/i18n/guide/<language>.json` |
@@ -48,6 +51,10 @@ the "Download PDF" links in `npm run dev` open the print layout (`/print/it/`, `
 | Cart and forms | `src/scripts/*.ts`; the receiving script is `apps-script/Code.gs` |
 
 Content and presentation are separate on purpose: editing a YAML, CSV or JSON file never requires touching a template.
+
+**The office can edit most of this in a Google Sheet instead** (products, codes, prices, discounts, stock, shipping,
+pictures), with a publish button: [docs/sheet-backend.md](docs/sheet-backend.md). Built, not yet run on Google. Once the
+sheet is in use, each build takes that data from the sheet and the files here become its copy.
 
 ## Ground rules
 
@@ -62,7 +69,8 @@ Content and presentation are separate on purpose: editing a YAML, CSV or JSON fi
 4. **No secrets in the repository.** API keys and Cloudflare tokens go in GitHub secrets or a local `.env` (git-ignored).
    The Apps Script URL is public by nature.
 5. **Keep it static and light.** No client framework, no analytics or third-party scripts, self-hosted fonts
-   (`@fontsource`). The site must work with JavaScript off, except for the cart, search and the settings toggles.
+   (`@fontsource`). The site must work with JavaScript off, except for the cart, search, the settings toggles and the
+   stock figures.
 6. **Keep it accessible.** Real buttons and labels, visible focus, tables with headers, alt text on images.
 7. **Leave the legal pages' meaning alone.** Terms and privacy are the company's text, or drafts for an adviser.
 
@@ -81,9 +89,14 @@ Decimals may use a point or a comma.
 column, the order page shows an indicative total, and the currency selector converts it.
 Note: anything in this repository and on the site is public. Leave the column empty if the price list must stay private.
 
-**Test prices are on right now.** Every code carries 9.99 so the cart and totals can be tried. While
-`orders.testPrices` is `true` in `src/data/site.json`, pages show a "test prices" note, the PDF leaves prices out, and the
-public build (`PUBLIC_INDEXABLE=true`) stops with an error. Put in the real prices or empty the column, then set it to `false`.
+**Quantity discounts.** `tiers` in `src/data/pricing.json`: from `minQty` pieces, `discountPct` off or a fixed `priceEur`,
+for every product (`"product": "*"`), one product or one code. The most specific set that exists replaces the others.
+Product pages list the breaks and the order page applies them.
+
+**Test prices are on right now.** Every code carries 9.99 and the discounts are 5, 10 and 15% from 10, 50 and 100
+pieces, so the cart and totals can be tried. While `test` is `true` in `src/data/pricing.json`, pages show a test note,
+the PDF leaves prices out, and the public build (`PUBLIC_INDEXABLE=true`) stops with an error. Put in the real prices
+and discounts or empty them, then set it to `false`.
 
 **Images.** Drop files in `src/assets/products/` named after the product slug:
 
@@ -177,7 +190,8 @@ visitor's browser. A link can preset them: `?units=imperial&currency=USD`.
 - **Currency.** Prices are stored in euros. EUR, GBP, CHF, USD, JPY, SGD and KRW are offered (`site.json`; Korean pages
   start in won); currencies other than the euro are shown
   as "≈" indicative amounts using the ECB reference rates in `src/data/rates.json`, refreshed on each deploy
-  (`npm run rates`). Invoices stay in euros.
+  (`npm run rates`). `fxMarkupPct` in `pricing.json` adds a percentage to those amounts, and the price note says so.
+  Invoices stay in euros.
 - **Imperial PDF edition.** `PDF_UNITS=imperial npm run build:pdf` prints the catalogue in inches.
 
 ## Order requests
@@ -187,6 +201,10 @@ delivery details and posts to a Google Apps Script web app, which logs it in a G
 organised summary with the customer as reply-to, and sends the customer a confirmation in their language. No payment
 is taken online. Until the endpoint is configured, the form opens the visitor's mail program with the request filled in.
 Setup: [docs/order-backend.md](docs/order-backend.md).
+
+**Stock.** When the script serves stock (`?q=stock`, see [docs/sheet-backend.md](docs/sheet-backend.md)), product and
+order pages show "N in stock", or how long the rest takes when a line asks for more. It is information only and never
+blocks a request; with no answer from the script nothing is shown.
 
 ## Shipping estimate
 
@@ -211,7 +229,7 @@ By default every build is a draft: a yellow banner, `noindex`, `robots.txt` that
 "to check" notes on product pages. Set `PUBLIC_INDEXABLE=true` (repository variable or `.env`) for the public build:
 no banner, indexable, sitemap advertised, draft images and notes removed.
 
-The public build is refused while `orders.testPrices` (`site.json`) or `test` (`shipping.json`) is still true. Until
+The public build is refused while `test` is still true in `pricing.json` or in `shipping.json`. Until
 real photos replace the draft images, a public build shows a family icon in place of each product picture.
 
 ## How the code works
@@ -227,7 +245,11 @@ For anyone changing templates or scripts; content edits do not need this.
 - **Text.** Besides `t()` and `tr()` (see Languages), `trFluid()` translates the chemical names in the guide.
 - **Units.** `<M locale mm|ml|c />` renders a span with both values and `src/scripts/site.ts` swaps the text. Never
   hard-code a unit in a template, and never store inches.
-- **Money.** `data-eur` spans are reformatted in the browser.
+- **Money.** `data-eur` spans are reformatted in the browser. Quantity discounts are pure functions in
+  `src/lib/pricing.ts`, used by the build and by the order page.
+- **Sheet.** `scripts/sheet-pull.mjs` (checks in `scripts/sheet/validate.mjs`) writes the data files from the office
+  sheet; `src/pages/data/seed.json.ts` is the reverse; `src/scripts/stock.ts` shows live stock. Shapes:
+  `docs/sheet-contract.md`.
 - **Cart.** `src/scripts/cart.ts` keeps the request in localStorage (`ascenso.cart.v1`), `src/scripts/order.ts` runs the
   order page and the shipping estimate (data validated by `src/lib/shipping.ts`), and `src/scripts/send.ts` posts to
   `apps-script/Code.gs` as text/plain, which avoids a CORS preflight.
@@ -274,9 +296,16 @@ Last full local pass: 25 Dec 2026, on a fresh copy installed with `npm ci`.
 - **Image script:** `images:generate` was tested against a mock and has run against the live Gemini API.
 - **Exchange rates:** `scripts/update-rates.mjs` has run against the live ECB feed (26 Dec 2026).
 - **GitHub Pages:** `deploy-pages.yml` has run on GitHub (26 Dec 2026); every page in the sitemap loads on the live site.
-- **Order requests on Google:** an order sent from the live site reached the deployed `Code.gs` and filled both tabs of
-  the Google Sheet (26 Dec 2026). The contact form has not been tried there yet.
-- **Not tested yet:** the Cloudflare workflow and deployment. Treat the first run as a test and read the logs.
+- **Order requests on Google:** an order and a contact message sent from the live site reached the first version of
+  `Code.gs`, filled the Google Sheet and were confirmed by email (26 Dec 2026).
+- **Sheet back end, locally only (26 Dec 2026):** `npm test` (78 tests: discount rule, sheet pull including refusals
+  and pictures, and the extended `Code.gs` on a stand-in for Google's services); type check, build and translation
+  check with it in place; `/data/seed.json` pulled back through `sheet-pull.mjs` changes two number formats and nothing
+  else; discounts, currency markup and stock wording checked in a headless browser at desktop and phone width against
+  a stand-in stock server.
+- **Not tested yet:** the extended `Code.gs` on Google (tabs, menu, panels, sign-in check, publish, stock, restock
+  email, pictures from Drive, sending from a company address), the deploy workflows with the sheet step, and the Cloudflare workflow and deployment.
+  Treat their first runs as tests and read the logs.
 
 ## Known gaps
 
@@ -284,6 +313,8 @@ Last full local pass: 25 Dec 2026, on a fresh copy installed with `npm ci`.
 - Item weights are missing, so the shipping estimate uses a default weight.
 - Measurements inside sentences are not converted to imperial units.
 - Translations, images and shipping figures are still drafts or test data, as described in their sections above.
+- The office sheet's limits (stock a minute old, forecast needs history, pictures removed from the sheet stay) are
+  listed in `docs/sheet-backend.md`.
 
 ## To verify with Paola before going public
 

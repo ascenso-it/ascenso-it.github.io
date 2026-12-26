@@ -3,7 +3,8 @@ import raw from '../data/variants.csv?raw';
 import { parseCsv, num } from './csv';
 import { fmt } from './units';
 import { t, tr, type Locale } from '../i18n';
-import site from '../data/site.json';
+import pricing from '../data/pricing.json';
+import { checkPricing } from './pricing';
 
 export const families = ['tubing', 'stoppers', 'sheets', 'tools'] as const;
 export type Family = (typeof families)[number];
@@ -44,8 +45,8 @@ export function getCatalog(): Promise<Product[]> {
 
 async function load(): Promise<Product[]> {
   // Placeholder prices must never reach the public site.
-  if (site.orders.testPrices && import.meta.env.PUBLIC_INDEXABLE === 'true') {
-    throw new Error('src/data/site.json: orders.testPrices is still true. Put the real prices in src/data/variants.csv (or empty the price_eur column), set testPrices to false, then build the public site.');
+  if (pricing.test && import.meta.env.PUBLIC_INDEXABLE === 'true') {
+    throw new Error('src/data/pricing.json: "test" is still true. Put the real prices in src/data/variants.csv (or empty the price_eur column) and the real discounts in "tiers", set "test" to false, then build the public site.');
   }
   const entries = await getCollection('products');
   const bySlug = new Map<string, Product>(entries.map((e) => [e.id, { slug: e.id, data: e.data, variants: [] }]));
@@ -64,6 +65,7 @@ async function load(): Promise<Product[]> {
     }
     product.variants.push({ product: r.product, code: r.code, group: r.group ?? '', label: r.label ?? '', dims, priceEur: num(r.price_eur), weightG: num(r.weight_g) });
   });
+  checkPricing(pricing, [...bySlug.keys()], [...bySlug.values()].flatMap((p) => p.variants));
   for (const p of bySlug.values()) {
     for (const rel of p.data.related) {
       if (!bySlug.has(rel)) throw new Error(`src/content/products/${p.slug}.yaml: related product "${rel}" does not exist`);

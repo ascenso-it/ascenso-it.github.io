@@ -8,11 +8,12 @@ import VariantTable from '../components/VariantTable.astro';
 import { getCatalog, groupVariants, families, type VariantGroup, type Variant } from '../lib/catalog';
 import { t, tr, type Locale } from '../i18n';
 import site from '../data/site.json';
+import pricing from '../data/pricing.json';
 interface Props { locale: Locale }
 const { locale } = Astro.props;
 const catalog = await getCatalog();
 const edition = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(new Date());
-const minimum = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(site.orders.minimumEur);
+const minimum = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(pricing.minimumEur);
 const web = site.website;
 
 // A group made only of sizes (no label, one or two measurements) is printed as a compact list of "code  size".
@@ -78,7 +79,7 @@ const pic = (slug: string) => { const pics = images('products', slug); return pi
       {catalog.filter((p) => p.data.family === f).map((p) => {
         const d = p.data;
         // Placeholder prices are never printed.
-        const groups = groupVariants(p.variants).map((g) => (site.orders.testPrices ? { ...g, hasPrice: false } : g));
+        const groups = groupVariants(p.variants).map((g) => (pricing.test ? { ...g, hasPrice: false } : g));
         const mx = matrix(groups);
         const list = mx ? mx.rest : groups;
         return (

@@ -7,7 +7,7 @@
     "banner": "Borrador para revisión interna: textos, traducciones, imágenes y datos están pendientes de verificación.",
     "image": "Borrador",
     "todo": "Pendiente de verificar antes de la publicación",
-    "testPrices": "Precios de prueba, introducidos solo para probar la solicitud de pedido: no son los precios reales.",
+    "testPrices": "Precios, descuentos y existencias de prueba, introducidos solo para probar la solicitud de pedido: no son los valores reales.",
     "testShipping": "Tarifas de envío y pesos de prueba, introducidos solo para probar el cálculo: no son valores reales."
   },
   "nav": {
@@ -109,6 +109,9 @@
     "price": "Precio",
     "onRequest": "a consultar",
     "priceNote": "Precios sin IVA. Los importes en monedas distintas del euro son orientativos, al tipo de cambio del BCE del {date}; la facturación es en euros.",
+    "priceNoteMarkup": "Precios sin IVA. Los importes en monedas distintas del euro son orientativos, al tipo de cambio del BCE del {date} más un {pct} por la conversión; la facturación es en euros.",
+    "breaks": "Descuentos por cantidad para cada código:",
+    "break": "desde {qty} uds. {value}",
     "temperature": "Temperatura de trabajo",
     "material": "Material",
     "use": "Aplicación",
@@ -159,6 +162,7 @@
     "total": "Total orientativo, sin IVA ni gastos de envío",
     "noPrices": "Les confirmaremos precios y disponibilidad por correo electrónico.",
     "minOrder": "Pedido mínimo {amount}, salvo acuerdos particulares.",
+    "discounted": "Descuento por cantidad: {price} por unidad",
     "formTitle": "Sus datos",
     "company": "Empresa o entidad",
     "contact": "Nombre y apellidos",
@@ -186,6 +190,18 @@
     "emailSubject": "Solicitud de pedido desde el sitio web",
     "emailIntro": "Buenos días: deseo recibir una oferta para los siguientes artículos:",
     "noscript": "La solicitud de pedido en línea requiere JavaScript. También puede enviar códigos y cantidades a"
+  },
+  "stock": {
+    "label": "Disponibilidad",
+    "inStock": "{n} en stock",
+    "lineIn": "Disponible en stock",
+    "ships": "Envío en unos {n} días",
+    "shipsOne": "Envío en 1 día aproximadamente",
+    "out": "Agotado: pueden solicitarlo igualmente",
+    "partial": "Solo {x} en stock: el resto se envía en unos {n} días",
+    "partialOne": "Solo {x} en stock: el resto se envía en 1 día aproximadamente",
+    "partialUnknown": "Solo {x} en stock: les confirmaremos cuándo se envía el resto",
+    "shown": "Ya se muestra la disponibilidad en stock."
   },
   "ship": {
     "title": "Estimación del envío",

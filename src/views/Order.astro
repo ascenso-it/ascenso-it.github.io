@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import { getCatalog, variantText } from '../lib/catalog';
 import { t, tr, href, type Locale } from '../i18n';
 import site from '../data/site.json';
+import pricing from '../data/pricing.json';
 import { getShipping, destinations } from '../lib/shipping';
 interface Props { locale: Locale }
 const { locale } = Astro.props;
@@ -19,6 +20,8 @@ s.qty = t(locale, 'product.qty');
 s.note = t(locale, 'order.thNote');
 s.notePh = t(locale, 'product.notePh');
 s.onRequest = t(locale, 'product.onRequest');
+s.discounted = t(locale, 'order.discounted');
+const stock = Object.fromEntries(['lineIn', 'ships', 'shipsOne', 'out', 'partial', 'partialOne', 'partialUnknown', 'shown'].map((k) => [k, t(locale, `stock.${k}`)]));
 // Shipping estimate: destinations and rates from src/data/shipping.json (left out when "enabled" is false).
 const shipping = getShipping();
 const ship = shipping.enabled ? shipping : null;
@@ -28,8 +31,8 @@ if (ship) {
 }
 const endpoint = import.meta.env.PUBLIC_ORDER_ENDPOINT || site.orders.endpoint;
 const shipData = ship && { test: ship.test, packagingGrams: ship.packagingGrams, defaultItemGrams: ship.defaultItemGrams, maxKg: ship.maxKg, services: ship.services, eu: ship.eu, countries: ship.countries, zones: ship.zones };
-const data = JSON.stringify({ index, names, s, endpoint, email: site.email, locale, ship: shipData }).replace(/</g, '\\u003c');
-const minimum = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(site.orders.minimumEur);
+const data = JSON.stringify({ index, names, s, endpoint, email: site.email, locale, ship: shipData, tiers: pricing.tiers, stock }).replace(/</g, '\\u003c');
+const minimum = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(pricing.minimumEur);
 const req = t(locale, 'order.required');
 ---
 <Base locale={locale} page="order" title={t(locale, 'order.title')} noindex>
@@ -49,7 +52,7 @@ const req = t(locale, 'order.required');
       <a class="btn" href={href(locale, 'catalog')}>{t(locale, 'order.emptyCta')}</a>
     </div>
     <div id="order-full" hidden>
-      {site.orders.testPrices && <p class="todo">{t(locale, 'draft.testPrices')}</p>}
+      {pricing.test && <p class="todo">{t(locale, 'draft.testPrices')}</p>}
       <div class="table-scroll">
         <table class="order-lines">
           <thead>
@@ -58,6 +61,7 @@ const req = t(locale, 'order.required');
           <tbody id="order-lines"></tbody>
         </table>
       </div>
+      <p class="sr" role="status" id="stock-status"></p>
       <p class="order-total" id="order-total"></p>
       <p class="small">{t(locale, 'order.minOrder', { amount: minimum })} <button type="button" class="linkbtn" id="order-clear">{t(locale, 'order.clear')}</button></p>
       {!endpoint && <p class="small">{t(locale, 'order.notConfigured')}</p>}

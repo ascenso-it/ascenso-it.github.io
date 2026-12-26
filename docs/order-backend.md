@@ -8,8 +8,12 @@ Google Sheet in the company's Google account. For each request the script:
    as reply-to, so answering the email answers the customer;
 3. sends the customer a short confirmation in the language of the page they used.
 
-The script is deployed on Google, and an order sent from the live site filled both tabs (26 Dec 2026). After any change
-to the script or its URL, repeat the test in step 7.
+The first version of the script is deployed on Google: an order and a contact message sent from the live site filled
+the sheet and were confirmed by email (26 Dec 2026). After any change to the script or its URL, repeat the test in step 7.
+
+`Code.gs` has since grown into the office's tool for prices, stock and publishing. That version has not run on Google
+yet; installing it over this one is described in [sheet-backend.md](sheet-backend.md). The steps below still set up
+a new sheet from nothing, with one addition: run `configura` (not only `testEmail`) in step 4.
 
 ## Setup (about 10 minutes)
 
@@ -52,6 +56,33 @@ That keeps the same URL. ("New deployment" would create a different URL.)
 
 The address is public (it has to be, the browser calls it), so some junk can still arrive. If it becomes a nuisance,
 add Cloudflare Turnstile to the forms and verify its token in `doPost`.
+
+## Sending from a company address (mail stays at Aruba)
+
+By default the emails leave from the Google account that owns the script, shown as "Ascenso Articoli Tecnici", with
+replies going to the office address. To make them leave from, say, `commerciale@ascenso.it` without moving the
+company's mail away from its provider:
+
+1. Use a Google account kept for the office (a free one is enough), owner of the sheet and the script.
+2. In that account's Gmail: Settings > Accounts > "Send mail as" > Add another email address. Enter the company
+   address, then the provider's outgoing (SMTP) server and that mailbox's user name and password. For Aruba take the
+   server name and port from Aruba's help pages (believed to be `smtps.aruba.it`, port 465; not checked). Confirm
+   with the code Gmail sends to that mailbox.
+3. In the script: Project Settings > Script properties > add `SENDER_EMAIL` with the same address.
+4. Run `testEmail` from the editor and accept the new permission, then Deploy > Manage deployments > New version.
+
+The mail then really leaves through the provider's server, so no DNS record changes and the domain's SPF already
+covers it. Incoming mail is untouched.
+
+- **Permission.** Sending from another address needs Google's Gmail service, which asks for full access to that
+  account's Gmail (read, write, send, delete), not only "send email as you". Every person who opens the phone panel
+  is asked for the same on their own account. This is why the account should be the office's, not a personal one.
+- **Never loses a message.** If `SENDER_EMAIL` is not one of the account's "Send mail as" addresses, or Gmail refuses,
+  the message leaves from the Google account as before and the reason is in the script's log (Executions).
+- The restock email and messages started from the phone panel by another person leave from that person's account
+  unless they have the same "Send mail as" address.
+- Not tried on Google yet (26 Dec 2026): in particular that Gmail routes a script's message through the provider's
+  server. Check the headers of the first test message.
 
 ## Limits and notes
 

@@ -1,0 +1,10 @@
+{
+  "test": true,
+  "minimumEur": 60,
+  "fxMarkupPct": 0,
+  "tiers": [
+    { "product": "*", "code": "", "minQty": 10, "discountPct": 5 },
+    { "product": "*", "code": "", "minQty": 50, "discountPct": 10 },
+    { "product": "*", "code": "", "minQty": 100, "discountPct": 15 }
+  ]
+}

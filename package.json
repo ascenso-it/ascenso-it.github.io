@@ -16,6 +16,8 @@
     "check": "astro check",
     "i18n:check": "node scripts/i18n-check.mjs",
     "rates": "node scripts/update-rates.mjs",
+    "sheet:pull": "node scripts/sheet-pull.mjs",
+    "test": "node --test \"apps-script/test/*.test.mjs\" \"scripts/test/*.test.mjs\"",
     "images:prompts": "node scripts/image-prompts.mjs list",
     "images:references": "node scripts/fetch-references.mjs",
     "images:generate": "node --env-file-if-exists=.env scripts/image-prompts.mjs generate"

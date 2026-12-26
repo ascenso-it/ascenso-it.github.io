@@ -1,5 +1,7 @@
 // Visitor preferences (units, currency), the photo / drawing switch on product pictures, and small shared helpers.
 // Preferences are kept in the browser (localStorage); nothing is sent to a server.
+import { convert } from '../lib/pricing';
+
 const root = document.documentElement;
 const store = {
   get(key: string): string | null {
@@ -10,7 +12,7 @@ const store = {
   },
 };
 
-interface Fx { rates: Record<string, number>; date?: string }
+interface Fx { rates: Record<string, number>; date?: string; markupPct?: number }
 const fx: Fx = JSON.parse(document.getElementById('fx')?.textContent || '{"rates":{}}');
 
 export function currency(): string {
@@ -21,7 +23,7 @@ export function currency(): string {
 /** Formats an amount stored in euros in the visitor's currency ("≈" marks an indicative conversion). */
 export function money(eur: number): string {
   const c = currency();
-  const value = c === 'EUR' ? eur : eur * fx.rates[c];
+  const value = c === 'EUR' ? eur : convert(eur, fx.rates[c], fx.markupPct);
   const text = new Intl.NumberFormat(root.lang || 'it', { style: 'currency', currency: c }).format(value);
   return c === 'EUR' ? text : `≈ ${text}`;
 }

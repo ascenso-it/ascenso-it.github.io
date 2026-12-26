@@ -22,6 +22,34 @@ Pages terms rule out, even with no payment taken. This is my reading of the term
 Not recommended: Vercel's free Hobby plan is for non-commercial use only. Netlify's free plan pauses the site when its
 monthly credits run out.
 
+## Where ascenso.it is today
+
+Read from public DNS and registry records on 26 Dec 2026. Everything is with **Aruba**.
+
+| Service | Where | Evidence |
+|---|---|---|
+| Domain registration | Aruba S.p.A. (`ARUBA-REG`); registrant "Ascenso Articoli Tecnici di Paola Ascenso"; created 10 Oct 2001, expires 10 Jun 2027 | registry (whois) |
+| DNS | Aruba | nameservers `dns.technorail.com`, `dns2.technorail.com`, `dns3.arubadns.net`, `dns4.arubadns.cz` |
+| Website | Aruba shared hosting, WordPress 4.9.36 | `ascenso.it` and `www` -> `89.46.105.39` (`webx1070.aruba.it`), IPv6 `2a00:6d40:4:3::c218:39` |
+| Email | Aruba mail | MX `10 mx.ascenso.it` -> Aruba mail servers (`mxd*.aruba.it`); SPF `v=spf1 include:_spf.aruba.it ~all`; DMARC `v=DMARC1; p=none; adkim=r; aspf=r;` |
+
+- The current site has no working HTTPS: the server answers with Aruba's generic certificate (`webx.aruba.it`), which
+  expired on 28 May 2026.
+- No DKIM key was found under the common selector names; Aruba's panel will show whether one exists.
+- Not visible from outside, to ask Paola or read in her Aruba account: how many mailboxes there are and who uses them,
+  whether her PEC is with Aruba and tied to this domain, which Aruba plan she pays for, and who holds the Aruba login.
+
+**What a move needs**
+
+- *Site only (GitHub Pages or Cloudflare):* a few records in Aruba's DNS panel (for GitHub Pages: four A records for
+  `ascenso.it` and a CNAME for `www`). The registration can stay at Aruba, and email is untouched as long as the MX
+  and TXT records are left alone. Low risk and easy to undo.
+- *Email to Google Workspace:* verify the domain with Google, create the mailboxes, then replace the MX and SPF records
+  and copy the old mail from Aruba. Mail stops arriving at Aruba when the MX changes. Independent of the site move.
+- *Email stays at Aruba:* nothing to change. The order emails can still leave from an `@ascenso.it` address:
+  see "Sending from a company address" in [order-backend.md](order-backend.md). Google Workspace is not needed for
+  the sheet, the Drive folder or the script: a free Google account can own them.
+
 ## A. GitHub Pages (review site)
 
 1. The repository is `ascenso-it/ascenso-it.github.io`, in the free organisation `ascenso-it`.

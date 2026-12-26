@@ -200,6 +200,9 @@ tr[data-href]:hover { background: var(--soft); }
 .variants td { vertical-align: middle; white-space: nowrap; }
 .variants td.wrapcell { white-space: normal; }
 .cell-label, .cell-unit { display: none; }
+.variants td.c-stock { white-space: normal; min-width: 9em; font-size: 0.9rem; }
+.variants .break { white-space: nowrap; font-weight: 400; }
+p.breaks { margin: 8px 0 0; }
 .addcell { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
 .addcell input { width: 70px; padding: 7px 8px; border: 1px solid #b9bfcc; border-radius: 6px; }
 details.group { margin-bottom: 14px; }
@@ -242,6 +245,7 @@ details.group > summary .count { font-weight: 400; margin-left: 8px; }
 
 /* Order page */
 .order-lines td { vertical-align: top; }
+.stock { color: var(--ink-2); }
 .order-total { font-weight: 600; margin: 16px 0 4px; }
 /* Shipping estimate on the order page */
 .ship { max-width: 760px; margin-top: 30px; padding: 20px 22px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
@@ -321,6 +325,8 @@ dd a { display: inline-block; padding: 2px 0; }
   .variants td.c-code { font-weight: 600; }
   .variants td.c-price { order: 3; font-weight: 600; }
   .variants td.c-add { order: 3; margin-left: auto; }
+  .variants td.c-stock { order: 4; flex-basis: 100%; min-width: 0; }
+  .variants td.c-stock.c-none { display: none; }
   .cell-label { display: inline; color: var(--ink-2); font-size: 0.84rem; }
   .cell-unit { display: inline; }
   .addcell input { width: 64px; }

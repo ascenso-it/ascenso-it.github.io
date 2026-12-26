@@ -7,7 +7,7 @@
     "banner": "Entwurf zur internen Prüfung: Texte, Übersetzungen, Bilder und Daten sind noch zu überprüfen.",
     "image": "Entwurf",
     "todo": "Vor der Veröffentlichung zu prüfen",
-    "testPrices": "Testpreise, nur zum Ausprobieren der Bestellanfrage eingetragen: Dies sind nicht die tatsächlichen Preise.",
+    "testPrices": "Testpreise, -rabatte und -bestände, nur zum Ausprobieren der Bestellanfrage eingetragen: Dies sind nicht die tatsächlichen Werte.",
     "testShipping": "Test-Versandtarife und -Gewichte, nur zum Ausprobieren des Rechners eingetragen: keine echten Werte."
   },
   "nav": {
@@ -109,6 +109,9 @@
     "price": "Preis",
     "onRequest": "auf Anfrage",
     "priceNote": "Preise zzgl. MwSt. Beträge in anderen Währungen als Euro sind Richtwerte zum EZB-Kurs vom {date}; die Rechnungsstellung erfolgt in Euro.",
+    "priceNoteMarkup": "Preise zzgl. MwSt. Beträge in anderen Währungen als Euro sind Richtwerte zum EZB-Kurs vom {date} zuzüglich {pct} für die Umrechnung; die Rechnungsstellung erfolgt in Euro.",
+    "breaks": "Mengenrabatte je Art.-Nr.:",
+    "break": "ab {qty} Stk. {value}",
     "temperature": "Betriebstemperatur",
     "material": "Werkstoff",
     "use": "Anwendung",
@@ -159,6 +162,7 @@
     "total": "Unverbindliche Summe, ohne MwSt. und Versand",
     "noPrices": "Preise und Verfügbarkeit bestätigen wir Ihnen per E-Mail.",
     "minOrder": "Mindestbestellwert {amount}, sofern nichts anderes vereinbart ist.",
+    "discounted": "Mengenrabatt: {price} je Stück",
     "formTitle": "Ihre Daten",
     "company": "Firma oder Institution",
     "contact": "Vor- und Nachname",
@@ -186,6 +190,18 @@
     "emailSubject": "Bestellanfrage über die Website",
     "emailIntro": "Guten Tag, bitte unterbreiten Sie mir ein Angebot für folgende Artikel:",
     "noscript": "Für die Online-Bestellanfrage wird JavaScript benötigt. Sie können Artikelnummern und Mengen auch per E-Mail senden an"
+  },
+  "stock": {
+    "label": "Verfügbarkeit",
+    "inStock": "{n} auf Lager",
+    "lineIn": "Auf Lager",
+    "ships": "Versand in etwa {n} Tagen",
+    "shipsOne": "Versand in etwa 1 Tag",
+    "out": "Nicht auf Lager: Sie können den Artikel trotzdem anfragen",
+    "partial": "Nur {x} auf Lager: der Rest wird in etwa {n} Tagen versandt",
+    "partialOne": "Nur {x} auf Lager: der Rest wird in etwa 1 Tag versandt",
+    "partialUnknown": "Nur {x} auf Lager: wir bestätigen Ihnen, wann der Rest versandt wird",
+    "shown": "Die Lagerbestände werden jetzt angezeigt."
   },
   "ship": {
     "title": "Versandschätzung",

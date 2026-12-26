@@ -9,6 +9,7 @@ import { isPublic } from '../lib/images';
 import { t, tr, href, type Locale } from '../i18n';
 import rates from '../data/rates.json';
 import site from '../data/site.json';
+import pricing from '../data/pricing.json';
 interface Props { locale: Locale; slug: string }
 const { locale, slug } = Astro.props;
 const catalog = await getCatalog();
@@ -18,8 +19,14 @@ const name = tr(locale, d.name);
 const groups = groupVariants(product.variants);
 const collapsible = groups.length > 3;
 const related = d.related.map((s) => catalog.find((p) => p.slug === s)!);
+// Live stock: the cells stay hidden until the order endpoint answers.
+const endpoint = import.meta.env.PUBLIC_ORDER_ENDPOINT || site.orders.endpoint;
+const stockKeys = ['inStock', 'lineIn', 'ships', 'shipsOne', 'out', 'partial', 'partialOne', 'partialUnknown', 'shown'];
+const stockData = JSON.stringify({ endpoint, s: Object.fromEntries(stockKeys.map((k) => [k, t(locale, `stock.${k}`)])) }).replace(/</g, '\\u003c');
 const hasPrices = product.variants.some((v) => v.priceEur !== undefined);
 const rateDate = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(rates.date));
+const markup = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(pricing.fxMarkupPct / 100);
+const priceNote = t(locale, pricing.fxMarkupPct ? 'product.priceNoteMarkup' : 'product.priceNote', { date: rateDate, pct: markup });
 // Search-result text: the summary, or name, material and use for products that have none (never an empty tail).
 const parts = [name, tr(locale, d.material), tr(locale, d.use), t(locale, 'product.sizes')].map((x) => x.trim().replace(/\.$/, '')).filter(Boolean);
 const metaDescription = tr(locale, d.summary) || `${parts.join('. ')}.`;
@@ -56,22 +63,31 @@ const metaDescription = tr(locale, d.summary) || `${parts.join('. ')}.`;
     </div>
 
     <h2 id="sizes">{t(locale, 'product.sizes')}</h2>
-    {site.orders.testPrices && hasPrices && <p class="todo">{t(locale, 'draft.testPrices')}</p>}
+    {pricing.test && hasPrices && <p class="todo">{t(locale, 'draft.testPrices')}</p>}
     {groups.map((g, i) =>
       collapsible ? (
         <details class="group" open={i === 0}>
           <summary>{tr(locale, g.title) || name}<span class="count">{g.rows.length}</span></summary>
-          <VariantTable locale={locale} group={g} slug={slug} productName={name} />
+          <VariantTable locale={locale} group={g} slug={slug} productName={name} stock={Boolean(endpoint)} />
         </details>
       ) : (
         <>
           {g.title && <h3 class="group-title">{tr(locale, g.title)}</h3>}
-          <VariantTable locale={locale} group={g} slug={slug} productName={name} />
+          <VariantTable locale={locale} group={g} slug={slug} productName={name} stock={Boolean(endpoint)} />
         </>
       ),
     )}
     <p class="small imperial-only">{t(locale, 'product.unitsNote')}</p>
-    {hasPrices && <p class="small" data-fx-note hidden>{t(locale, 'product.priceNote', { date: rateDate })}</p>}
+    {hasPrices && <p class="small" data-fx-note hidden>{priceNote}</p>}
+    {endpoint && (
+      <>
+        <p class="sr" role="status" id="stock-status"></p>
+        <script type="application/json" id="stock-data" set:html={stockData} />
+        <script>
+          import '../scripts/stock.ts';
+        </script>
+      </>
+    )}
 
     <div class="note-box" data-row>
       <h3>{t(locale, 'product.otherTitle')}</h3>

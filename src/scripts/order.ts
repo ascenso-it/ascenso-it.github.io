@@ -2,6 +2,8 @@
 import { read, write, type Item } from './cart';
 import { money, currency, units, refresh } from './site';
 import { send, mailto, formValues } from './send';
+import { tiersFor, unitPrice, type Tier } from '../lib/pricing';
+import { loadStock, stockText, type Stock } from './stock';
 
 interface Rate { days: [number, number]; steps: [number, number][] } // steps: [up to kg, price in EUR]
 interface Ship {
@@ -16,6 +18,8 @@ interface Data {
   email: string;
   locale: string;
   ship: Ship | null; // shipping estimate data, null when the estimate is switched off
+  tiers: Tier[]; // quantity discounts
+  stock: Record<string, string>; // availability wording
 }
 const data: Data = JSON.parse(document.getElementById('order-data')!.textContent!);
 const S = data.s;
@@ -25,10 +29,13 @@ const form = $<HTMLFormElement>('order-form');
 const status = $('order-status');
 const started = Date.now();
 
-interface Line extends Item { name: string; variant: string; price: number | null; grams: number | null }
+// price is the unit price for the line's quantity, base the one without discount
+interface Line extends Item { name: string; variant: string; base: number | null; price: number | null; grams: number | null }
 const describe = (i: Item): Line => {
   const info = i.code ? data.index[i.code] : undefined;
-  return { ...i, name: data.names[i.slug] ?? i.slug, variant: info?.v ?? '', price: info?.p ?? null, grams: info?.w ?? null };
+  const base = info?.p ?? null;
+  const price = unitPrice(base, i.qty, tiersFor(data.tiers, i.slug, i.code ?? ''));
+  return { ...i, name: data.names[i.slug] ?? i.slug, variant: info?.v ?? '', base, price, grams: info?.w ?? null };
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -40,7 +47,11 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 
 function row(i: Line): HTMLTableRowElement {
   const qty = el('input', { type: 'number', min: '1', max: '99999', step: '1', value: String(i.qty), 'aria-label': S.qty, class: 'qty' });
-  qty.addEventListener('change', () => update(i.id, { qty: Math.max(1, Math.floor(Number(qty.value) || 1)) }));
+  qty.addEventListener('change', () => {
+    update(i.id, { qty: Math.max(1, Math.floor(Number(qty.value) || 1)) });
+    const text = [...lines.querySelectorAll<HTMLElement>('[data-stock-line]')].find((x) => x.dataset.stockLine === i.id)?.textContent;
+    if (text) $('stock-status').textContent = `${i.code}: ${text}`;
+  });
   const note = el('input', { type: 'text', maxlength: '300', value: i.note ?? '', placeholder: S.notePh, 'aria-label': S.note, class: 'note' });
   note.addEventListener('change', () => update(i.id, { note: note.value.trim() || undefined }, false));
   const remove = el('button', { type: 'button', class: 'linkbtn' }, S.remove);
@@ -48,9 +59,15 @@ function row(i: Line): HTMLTableRowElement {
   const price = el('td', { class: 'num cell-price' });
   if (i.price === null) price.textContent = S.onRequest;
   else price.append(el('span', { 'data-eur': String(i.price * i.qty) }, money(i.price * i.qty)));
+  if (i.price !== null && i.base !== null && i.price < i.base) {
+    const [before, after = ''] = S.discounted.split('{price}');
+    price.append(el('span', { class: 'sub' }, before, el('span', { 'data-eur': String(i.price) }, money(i.price)), after));
+  }
+  const avail = el('span', { class: 'sub stock', 'data-stock-line': i.id });
+  avail.hidden = true;
   return el('tr', {},
     el('td', { class: 'mono notranslate', translate: 'no' }, i.code ?? '—'),
-    el('td', {}, el('strong', {}, i.name), i.variant ? el('span', { class: 'sub' }, i.variant) : '', note),
+    el('td', {}, el('strong', {}, i.name), i.variant ? el('span', { class: 'sub' }, i.variant) : '', avail, note),
     el('td', { class: 'cell-qty' }, qty),
     price,
     el('td', { class: 'cell-remove' }, remove),
@@ -65,6 +82,19 @@ function update(id: string, patch: Partial<Item>, rerender = true): void {
   skipRender = !rerender;
   write(items);
   skipRender = false;
+}
+
+// ---- Availability -------------------------------------------------------------------------------
+// Filled in place when the reply arrives, so that a visitor typing in a line keeps the cursor there.
+let stock: Stock | null = null;
+function paintStock(items: Line[]): void {
+  lines.querySelectorAll<HTMLElement>('[data-stock-line]').forEach((node) => {
+    const item = items.find((x) => x.id === node.dataset.stockLine);
+    const code = item?.code;
+    const entry = stock && code && Object.hasOwn(stock, code) ? stock[code] : undefined;
+    node.hidden = !entry;
+    node.textContent = entry ? stockText(data.stock, entry, item!.qty) : '';
+  });
 }
 
 // ---- Shipping estimate -------------------------------------------------------------------------
@@ -162,6 +192,7 @@ function render(): void {
   // A total with shipping is shown only when every line has a price; otherwise the shipping cost alone.
   goods = { items, total: priced.length === items.length && items.length ? total : null };
   renderShipping();
+  paintStock(items);
   refresh(lines);
 }
 
@@ -182,7 +213,7 @@ function payload() {
     },
     notes: f.notes,
     shipping: choice && { country: choice.country, country_name: choice.countryName, service: choice.service, estimate_eur: choice.price, days: choice.days, weight_g: Math.round(choice.grams), test: Boolean(ship?.test) },
-    items: read().map(describe).map((i) => ({ code: i.code ?? '', slug: i.slug, name: i.name, variant: i.variant, qty: i.qty, note: i.note ?? '', price_eur: i.price })),
+    items: read().map(describe).map((i) => ({ code: i.code ?? '', slug: i.slug, name: i.name, variant: i.variant, qty: i.qty, note: i.note ?? '', price_eur: i.price, list_eur: i.base })),
   };
 }
 
@@ -228,3 +259,8 @@ $('order-clear').addEventListener('click', () => write([]));
 document.addEventListener('cart:change', render);
 document.addEventListener('settings:change', render);
 render();
+loadStock(data.endpoint).then((reply) => {
+  stock = reply;
+  paintStock(read().map(describe));
+  if (lines.querySelector('[data-stock-line]:not([hidden])')) $('stock-status').textContent = data.stock.shown;
+});
