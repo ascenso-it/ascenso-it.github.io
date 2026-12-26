@@ -47,6 +47,9 @@ POST is unchanged (order requests and contact messages).
   },
   "images": [                    // empty in seed.json
     { "slug": "tappo-haurio", "kind": "photo", "draft": false, "id": "<Drive id>", "name": "…", "mime": "image/jpeg", "size": 123456 }
+  ],
+  "pictures": [                  // seed.json only: files in src/assets/products, for the sheet's "copy the pictures" command
+    { "slug": "tappo-haurio", "kind": "photo", "draft": true, "name": "tappo-haurio.photo.draft.jpg" }
   ]
 }
 ```

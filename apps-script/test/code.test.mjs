@@ -490,3 +490,51 @@ test('sender address: used only when it is a "Send mail as" address of the accou
     assert.deepEqual(sent(w).map((m) => m.slice(0, 2)), [['mail', ''], ['mail', '']]);
   }
 });
+
+test('test stock fills every code that has none and leaves the others', () => {
+  const w = ready();
+  track(w, '010305', 7, 2, 4);
+  w.g.giacenzeDiProva();
+  const codes = SEED.variants.map((v) => v.code);
+  assert.ok(codes.every((c) => typeof stockOf(w, c) === 'number'));
+  const r = w.rowOf('Codici', 'Codice', '010305');
+  assert.deepEqual(['Giacenza', 'Scorta minima', 'Giorni di riordino'].map((h) => w.cell('Codici', r, h)), [7, 2, 4]);
+  const other = w.rowOf('Codici', 'Codice', '010306');
+  assert.deepEqual(['Scorta minima', 'Giorni di riordino'].map((h) => w.cell('Codici', other, h)), [5, 10]);
+});
+
+test('pictures: copied from the site into Drive once, named in the sheet, then served to the build', () => {
+  const w = ready();
+  const pictures = [
+    { slug: 'tubo-a', kind: 'photo', draft: true, name: 'tubo-a.photo.draft.jpg' },
+    { slug: 'tubo-a', kind: 'photo', draft: false, name: 'tubo-a.photo.png' },
+    { slug: 'tappo-b', kind: 'illustration', draft: true, name: 'tappo-b.illustration.draft.jpg' },
+    { slug: 'tappo-b', kind: 'photo', draft: true, name: 'tappo-b.photo.draft.webp' },
+    { slug: 'tubo-a', kind: 'photo', draft: false, name: '../../secret.photo.jpg' },
+    { slug: 'non-esiste', kind: 'photo', draft: false, name: 'non-esiste.photo.jpg' },
+  ];
+  w.respond = (url) => {
+    if (url.endsWith('/data/seed.json')) return { code: 200, body: JSON.stringify({ ...SEED, pictures }) };
+    if (url.endsWith('tappo-b.photo.draft.webp')) return { code: 404, body: '' };
+    return { code: 200, body: '', bytes: [1, 2, 3] };
+  };
+  w.g.copiaImmaginiDalSito();
+  assert.deepEqual(w.created, ['Immagini sito Ascenso']);
+  assert.match(String(w.cell('Impostazioni', w.rowOf('Impostazioni', 'Voce', 'Cartella immagini'), 'Valore')), /folders\/folder12345/);
+  assert.deepEqual(w.files.map((f) => [f.getName(), f.getMimeType()]).sort(), [['tappo-b.illustration.draft.jpg', 'image/jpeg'], ['tubo-a.photo.draft.jpg', 'image/jpeg'], ['tubo-a.photo.png', 'image/png']]);
+  const fetched = w.fetches.map((x) => x.url).filter((u) => u.includes('raw.githubusercontent.com'));
+  assert.ok(fetched.every((u) => u.startsWith('https://raw.githubusercontent.com/ascenso-it/ascenso-it.github.io/main/src/assets/products/')));
+  assert.equal(fetched.length, 4);
+  const row = (slug) => w.rowOf('Prodotti', 'Identificativo', slug);
+  // the real picture wins over the draft of the same kind; the failed one is left empty
+  assert.deepEqual([w.cell('Prodotti', row('tubo-a'), 'Foto'), w.cell('Prodotti', row('tappo-b'), 'Disegno'), w.cell('Prodotti', row('tappo-b'), 'Foto')], ['tubo-a.photo.png', 'tappo-b.illustration.draft.jpg', '']);
+  assert.deepEqual(w.get({ q: 'export' }).images.map((i) => [i.slug, i.kind, i.draft, i.name]), [['tubo-a', 'photo', false, 'tubo-a.photo.png'], ['tappo-b', 'illustration', true, 'tappo-b.illustration.draft.jpg']]);
+  // a second run copies only what is missing and keeps a name typed by the office
+  w.set('Prodotti', row('tubo-a'), 'Foto', 'mia-foto.jpg');
+  const before = w.files.length, calls = w.fetches.length;
+  w.g.copiaImmaginiDalSito();
+  assert.equal(w.files.length, before);
+  assert.equal(w.fetches.filter((x) => x.url.includes('raw.githubusercontent.com')).length - fetched.length, 1);
+  assert.ok(w.fetches.length > calls);
+  assert.equal(w.cell('Prodotti', row('tubo-a'), 'Foto'), 'mia-foto.jpg');
+});

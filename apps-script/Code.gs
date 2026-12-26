@@ -1037,6 +1037,93 @@ function importaDalSito() {
   return tell_('Importazione riuscita', 'Letti dal sito ' + seed.products.length + ' prodotti e ' + seed.variants.length + ' codici. Ora si possono modificare nelle schede.');
 }
 
+// ==== Pictures: from the site into the Drive folder ==============================================
+
+const PICTURE_NAME = /^[a-z0-9][a-z0-9-]*\.(photo|illustration)(\.draft)?\.(jpe?g|png|webp)$/;
+const PICTURE_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const COPY_BUDGET_MS = 4.5 * 60 * 1000; // a run is stopped by Google after 6 minutes
+
+/**
+ * Copies the product pictures the site has today into the images folder and writes their names in "Foto" and
+ * "Disegno" where those cells are empty, so that from then on pictures are managed in Drive. Files already in the
+ * folder are left alone, so it can be run again after a stop. The files come from the site's public repository.
+ */
+function copiaImmaginiDalSito() {
+  guard_();
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const started = Date.now();
+  const url = settings_(book).siteUrl + '/data/seed.json';
+  let pictures = null;
+  try {
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (res.getResponseCode() === 200) pictures = JSON.parse(res.getContentText()).pictures;
+  } catch (err) {
+    console.error(err);
+  }
+  if (!Array.isArray(pictures)) return tell_('Immagini non copiate', 'Non riesco a leggere l’elenco delle immagini da ' + url + '. Non è cambiato nulla. Riprovare tra qualche minuto.');
+  const products = readTab_(book, TABS.products);
+  if (!products || !products.rows.length) return tell_('Immagini non copiate', 'La scheda Prodotti è vuota: prima usare "Importa i dati dal sito".');
+  const folder = picturesFolder_(book);
+  if (!folder) return tell_('Immagini non copiate', 'Non riesco ad aprire o creare la cartella delle immagini. Controllare "Cartella immagini" nella scheda Impostazioni.');
+
+  const have = {};
+  const files = folder.getFiles();
+  while (files.hasNext()) { const f = files.next(); if (!f.isTrashed()) have[f.getName().toLowerCase()] = true; }
+  const bySlug = {};
+  products.rows.forEach(function (p) { bySlug[p.slug] = p; });
+  const base = 'https://raw.githubusercontent.com/' + (property_('GITHUB_REPO') || 'ascenso-it/ascenso-it.github.io') + '/main/src/assets/products/';
+  // real pictures first: when a product has both, the real one is the one named in the sheet
+  const wanted = pictures.filter(function (p) { return p && PICTURE_NAME.test(String(p.name)) && bySlug[p.slug]; })
+    .sort(function (a, b) { return (a.draft ? 1 : 0) - (b.draft ? 1 : 0); });
+  let copied = 0, named = 0, stopped = false;
+  const failed = [];
+  for (let i = 0; i < wanted.length; i++) {
+    if (Date.now() - started > COPY_BUDGET_MS) { stopped = true; break; }
+    const pic = wanted[i], name = String(pic.name), product = bySlug[pic.slug];
+    if (!have[name.toLowerCase()]) {
+      try {
+        const res = UrlFetchApp.fetch(base + encodeURIComponent(name), { muteHttpExceptions: true });
+        if (res.getResponseCode() !== 200) { failed.push(name); continue; }
+        folder.createFile(Utilities.newBlob(res.getContent(), PICTURE_TYPES[name.split('.').pop()], name));
+        have[name.toLowerCase()] = true;
+        copied++;
+      } catch (err) {
+        console.error(err);
+        failed.push(name);
+        continue;
+      }
+    }
+    const key = pic.kind === 'photo' ? 'photo' : 'illustration', header = pic.kind === 'photo' ? 'Foto' : 'Disegno';
+    if (!product[key]) {
+      products.sheet.getRange(product.row, products.cols[header]).setValue(name);
+      product[key] = name;
+      named++;
+    }
+  }
+  CacheService.getScriptCache().remove('images');
+  const text = 'Copiate ' + copied + ' immagini nella cartella di Drive; scritti ' + named + ' nomi nelle colonne Foto e Disegno della scheda Prodotti.' +
+    (failed.length ? ' Non riuscite: ' + failed.slice(0, 5).join(', ') + (failed.length > 5 ? ' e altre ' + (failed.length - 5) : '') + '.' : '') +
+    (stopped ? ' Il tempo è finito prima della fine: usare di nuovo lo stesso comando per continuare.' : '') +
+    ' Le immagini con "draft" nel nome sono bozze: sul sito portano la scritta "bozza".';
+  return tell_(stopped || failed.length ? 'Immagini copiate in parte' : 'Immagini copiate', text);
+}
+
+/** The folder named in "Cartella immagini"; when that is empty, a new folder next to the sheet, written into the setting. */
+function picturesFolder_(book) {
+  const id = driveId_(settings_(book).imagesFolder);
+  try {
+    if (id) return DriveApp.getFolderById(id);
+    const parents = DriveApp.getFileById(book.getId()).getParents();
+    const folder = (parents.hasNext() ? parents.next() : DriveApp.getRootFolder()).createFolder('Immagini sito Ascenso');
+    const cells = settingCells_(book), sheet = book.getSheetByName(SETTINGS_TAB);
+    if (cells.imagesFolder) sheet.getRange(cells.imagesFolder.row, columns_(sheet).Valore).setValue(folder.getUrl());
+    return folder;
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
+
 // ==== Checks before publishing ==================================================================
 
 function controllaDati() {
@@ -1418,12 +1505,18 @@ function giacenzeDiProva() {
   if (!settings_(book).testData) return tell_('Giacenze di prova', 'Non ho cambiato nulla: nelle Impostazioni "Dati di prova" è No, quindi le giacenze devono essere vere.');
   const count = withLock_(function () {
     const codes = readTab_(book, TABS.variants);
-    const free = codes ? codes.rows.filter(function (r) { return r.code && r.stock === null; }).slice(0, 10) : [];
-    const now = new Date(), samples = [0, 3, 12, 40, 150];
-    free.forEach(function (r, i) {
-      [['Giacenza', samples[i % 5]], ['Scorta minima', 5], ['Giorni di riordino', 10]].forEach(function (v) { codes.sheet.getRange(r.row, codes.cols[v[0]]).setValue(v[1]); });
+    const free = codes ? codes.rows.filter(function (r) { return r.code && r.stock === null; }) : [];
+    if (!free.length) return 0;
+    const now = new Date(), samples = [0, 3, 12, 40, 150, 8, 25, 75];
+    const pieces = function (i) { return samples[i % samples.length]; };
+    // one read and one write per column: a cell at a time is too slow for the whole catalogue
+    const first = 2, count = codes.sheet.getLastRow() - 1;
+    [['Giacenza', pieces], ['Scorta minima', function () { return 5; }], ['Giorni di riordino', function () { return 10; }]].forEach(function (column) {
+      const range = codes.sheet.getRange(first, codes.cols[column[0]], count, 1), values = range.getValues();
+      free.forEach(function (r, i) { values[r.row - first][0] = column[1](i); });
+      range.setValues(values);
     });
-    logMoves_(book, free.map(function (r, i) { return [now, r.code, samples[i % 5], samples[i % 5], REASONS.test, '']; }));
+    logMoves_(book, free.map(function (r, i) { return [now, r.code, pieces(i), pieces(i), REASONS.test, '']; }));
     stockChanged_(book);
     return free.length;
   });
@@ -1549,7 +1642,8 @@ function onOpen() {
     .addSubMenu(ui.createMenu('Manutenzione')
       .addItem('Prepara o ripara il foglio', 'menuConfigura')
       .addItem('Importa i dati dal sito', 'importaDalSito')
-      .addItem('Riempi 10 codici con giacenze di PROVA', 'giacenzeDiProva')
+      .addItem('Copia le immagini del sito in Drive', 'copiaImmaginiDalSito')
+      .addItem('Riempi i codici senza giacenza con giacenze di PROVA', 'giacenzeDiProva')
       .addItem('Sposta i controlli automatici su questo account', 'menuAutomazioni'))
     .addToUi();
 }

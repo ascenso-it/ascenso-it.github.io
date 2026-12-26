@@ -6,6 +6,9 @@ import pricing from '../../data/pricing.json';
 // The site's current data in the shape of the sheet export (docs/sheet-contract.md): it fills an empty sheet.
 interface Tier { product: string; code: string; minQty: number; discountPct: number; priceEur?: number }
 
+// names only: the files themselves are read from the repository by the sheet's "copy the pictures" command
+const pictureFiles = Object.keys(import.meta.glob('../../assets/products/*.{jpg,jpeg,png,webp}')).map((f) => f.split('/').pop() as string).sort();
+
 export const GET: APIRoute = async () => {
   const catalog = await getCatalog();
   const shipping = getShipping();
@@ -70,6 +73,10 @@ export const GET: APIRoute = async () => {
       ),
     },
     images: [],
+    pictures: pictureFiles.flatMap((name) => {
+      const m = name.match(/^(.+?)\.(photo|illustration)(\.draft)?\.[a-z]+$/);
+      return m && catalog.some((p) => p.slug === m[1]) ? [{ slug: m[1], kind: m[2], draft: Boolean(m[3]), name }] : [];
+    }),
   };
   return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 };

@@ -74,14 +74,21 @@ class Sheet {
 export function makeWorld({ sender = 'owner@example.com', runner = 'owner@example.com', editors = ['paola@example.com'] } = {}) {
   const w = {
     active: sender, runner, canOpen: true, uiOpen: true, answer: 'YES', now: Date.parse('2027-01-10T09:00:00Z'),
-    sheets: [], props: {}, cache: new Map(), mails: [], fetches: [], alerts: [], toasts: [], triggers: [], sidebars: [], logs: [], locked: false, files: [], menu: [],
+    sheets: [], props: {}, cache: new Map(), mails: [], fetches: [], alerts: [], toasts: [], triggers: [], sidebars: [], logs: [], locked: false, files: [], created: [], menu: [],
     respond: () => ({ code: 404, body: '' }),
   };
   const user = (email) => ({ getEmail: () => email });
+  // one Drive folder: w.files are its files; w.created counts folders made by the script
+  const folder = {
+    getFiles: () => { let i = 0; return { hasNext: () => i < w.files.length, next: () => w.files[i++] }; },
+    createFile: (blob) => { w.file('new-' + String(w.files.length).padStart(8, '0'), blob.name, blob.type, blob.bytes); return w.files.at(-1); },
+    createFolder: (name) => { w.created.push(name); return folder; },
+    getUrl: () => 'https://drive.google.com/drive/folders/folder12345',
+  };
   const book = {
     getSheetByName: (n) => w.sheets.find((s) => s.name === n) ?? null,
     insertSheet: (n, i) => { const s = new Sheet(n); w.sheets.splice(i ?? w.sheets.length, 0, s); return s; },
-    getUrl: () => 'https://docs.google.com/spreadsheets/d/x', toast: (t) => { w.toasts.push(t); },
+    getId: () => 'book-id', getUrl: () => 'https://docs.google.com/spreadsheets/d/x', toast: (t) => { w.toasts.push(t); },
     getOwner: () => user('owner@example.com'), getEditors: () => editors.map(user),
   };
   const ui = {
@@ -118,20 +125,22 @@ export function makeWorld({ sender = 'owner@example.com', runner = 'owner@exampl
       getAliases: () => { if (w.gmailDown) throw new Error('Gmail service not available'); return w.aliases ?? []; },
       sendEmail: (to, subject, body, options = {}) => { if (w.gmailDown) throw new Error('Gmail service not available'); w.mails.push({ to, subject, body, ...options, via: 'gmail' }); },
     },
-    UrlFetchApp: { fetch: (url, options = {}) => { w.fetches.push({ url, options }); const r = w.respond(url, options); return { getResponseCode: () => r.code, getContentText: () => r.body }; } },
+    UrlFetchApp: { fetch: (url, options = {}) => { w.fetches.push({ url, options }); const r = w.respond(url, options); return { getResponseCode: () => r.code, getContentText: () => r.body, getContent: () => r.bytes ?? [] }; } },
     ScriptApp: {
       getProjectTriggers: () => w.triggers,
       newTrigger: (fn) => { const t = { getHandlerFunction: () => fn, getUniqueId: () => String(w.triggers.length + 1000), create: () => { const id = t.getUniqueId(); t.getUniqueId = () => id; w.triggers.push(t); return t; } }; return chain(t, ['forSpreadsheet', 'onEdit', 'timeBased', 'everyDays', 'atHour', 'inTimezone']); },
     },
     DriveApp: {
-      getFolderById: (id) => { if (id !== 'folder12345') throw new Error('no folder'); let i = 0; return { getFiles: () => ({ hasNext: () => i < w.files.length, next: () => w.files[i++] }) }; },
-      getFileById: (id) => { const f = w.files.find((x) => x.getId() === id); if (!f) throw new Error('no file'); return f; },
+      getFolderById: (id) => { if (id !== 'folder12345') throw new Error('no folder'); return folder; },
+      getRootFolder: () => folder,
+      getFileById: (id) => { if (id === 'book-id') return { getParents: () => { let done = false; return { hasNext: () => !done, next: () => { done = true; return folder; } }; } }; const f = w.files.find((x) => x.getId() === id); if (!f) throw new Error('no file'); return f; },
     },
     HtmlService: { createHtmlOutput: (html) => output('html', html) },
     ContentService: { MimeType: { JSON: 'json', TEXT: 'text' }, createTextOutput: (t) => output('text', t) },
     Utilities: {
       formatDate: (d, _tz, f) => { const iso = new RealDate(d.getTime()).toISOString(); return f === 'yyyyMMdd' ? iso.slice(0, 10).replaceAll('-', '') : iso.slice(0, 16).replace('T', ' '); },
       base64Encode: (b) => Buffer.from(b).toString('base64'),
+      newBlob: (bytes, type, name) => ({ bytes, type, name }),
     },
   });
   context.Date = FakeDate;
@@ -155,6 +164,6 @@ export function makeWorld({ sender = 'owner@example.com', runner = 'owner@exampl
   w.get = (parameter) => JSON.parse(context.doGet({ parameter }).body);
   w.post = (data) => JSON.parse(context.doPost({ postData: { contents: JSON.stringify(data) } }).body);
   w.dump = () => JSON.stringify([w.sheets.map((s) => [s.name, [...s.cells]]), w.props, w.mails.length, w.fetches.length, w.triggers.length, w.sidebars.length]);
-  w.file = (id, name, mimeType = 'image/jpeg') => w.files.push({ getId: () => id, getName: () => name, getMimeType: () => mimeType, getSize: () => 3, isTrashed: () => false, getBlob: () => ({ getBytes: () => [1, 2, 3] }) });
+  w.file = (id, name, mimeType = 'image/jpeg', bytes = [1, 2, 3]) => w.files.push({ getId: () => id, getName: () => name, getMimeType: () => mimeType, getSize: () => bytes.length, isTrashed: () => false, getBlob: () => ({ getBytes: () => bytes }) });
   return w;
 }

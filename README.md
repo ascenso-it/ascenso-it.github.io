@@ -298,7 +298,7 @@ Last full local pass: 25 Dec 2026, on a fresh copy installed with `npm ci`.
 - **GitHub Pages:** `deploy-pages.yml` has run on GitHub (26 Dec 2026); every page in the sitemap loads on the live site.
 - **Order requests on Google:** an order and a contact message sent from the live site reached the first version of
   `Code.gs`, filled the Google Sheet and were confirmed by email (26 Dec 2026).
-- **Sheet back end, locally only (26 Dec 2026):** `npm test` (78 tests: discount rule, sheet pull including refusals
+- **Sheet back end, locally only (26 Dec 2026):** `npm test` (80 tests: discount rule, sheet pull including refusals
   and pictures, and the extended `Code.gs` on a stand-in for Google's services); type check, build and translation
   check with it in place; `/data/seed.json` pulled back through `sheet-pull.mjs` changes two number formats and nothing
   else; discounts, currency markup and stock wording checked in a headless browser at desktop and phone width against

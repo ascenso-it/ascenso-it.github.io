@@ -53,8 +53,14 @@ deployment that asks for a Google sign-in and opens only for the sheet's owner a
 4. Deploy > Manage deployments > pencil > Version: New version > Deploy. The public URL stays the same.
 5. Once the site has been deployed with `/data/seed.json` (any deploy from this version on), reload the sheet and use
    `Ascenso > Manutenzione > Importa i dati dal sito`. It fills the tabs with the site's current data.
-6. For a demo, `Manutenzione > Riempi 10 codici con giacenze di PROVA` gives ten codes a stock figure (only while
-   "Dati di prova" is Sì).
+6. `Manutenzione > Copia le immagini del sito in Drive` copies the product pictures the site has today (read from
+   this public repository) into a Drive folder and writes their names in the `Foto` and `Disegno` columns. With
+   "Cartella immagini" empty it creates the folder "Immagini sito Ascenso" next to the sheet. It skips files already
+   there, so if it stops for time (about 70 files), run it again. From then on a picture is changed in Drive: put the
+   new file in the folder, type its name in the product's `Foto` or `Disegno` cell, publish. A file with `draft` in
+   its name shows the "draft" badge.
+7. For a demo, `Manutenzione > Riempi i codici senza giacenza con giacenze di PROVA` gives every code without a stock
+   figure an invented one, with a minimum of 5 and 10 days to reorder (only while "Dati di prova" is Sì).
 
 **Phone panel**
 
