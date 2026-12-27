@@ -301,13 +301,20 @@ Last full local pass: 25 Dec 2026, on a fresh copy installed with `npm ci`.
 - **GitHub Pages:** `deploy-pages.yml` has run on GitHub (26 Dec 2026); every page in the sitemap loads on the live site.
 - **Order requests on Google:** an order and a contact message sent from the live site reached the first version of
   `Code.gs`, filled the Google Sheet and were confirmed by email (26 Dec 2026).
-- **Sheet back end, locally only (26 Dec 2026):** `npm test` (130 tests: discount rule, sheet pull including refusals
+- **Sheet back end, locally only (26 Dec 2026):** `npm test` (131 tests: discount rule, sheet pull including refusals
   and pictures, and the extended `Code.gs` on a stand-in for Google's services); type check, build and translation
   check with it in place; `/data/seed.json` pulled back through `sheet-pull.mjs` changes two number formats and nothing
   else; discounts, currency markup and stock wording checked in a headless browser at desktop and phone width against
   a stand-in stock server.
-- **Not tested yet:** the extended `Code.gs` on Google (tabs, menu, panels, sign-in check, publish, stock, restock
-  email, pictures from Drive, sending from a company address), the deploy workflows with the sheet step, and the Cloudflare workflow and deployment.
+- **Sheet back end on Google, first runs (26 to 27 Dec 2026):** setting up the tabs, the import from the site, the
+  picture copy to Drive, test stock and the phone panel (Chrome on an iPhone) ran; the live script serves stock for
+  496 codes and an export with every section and 70 pictures. Two of the 70 copied pictures arrived empty in Drive, so
+  the first publish was refused by the build's checks and the site stayed as it was; the script was then changed to
+  catch that (that change has not run on Google). With the two files replaced, two publishes from the sheet completed:
+  an Italian sentence changed in the sheet was machine-translated into the five other languages, the site was built
+  from the sheet, and the deploy committed the data back to `main` (`1ff89a1`, `b63ba81`).
+- **Not tested yet:** on Google, automatic nightly publishing, confirming a request, the restock email, swapping a
+  picture, sending from a company address, the panel in Safari; and the Cloudflare workflow and deployment.
   Treat their first runs as tests and read the logs.
 
 ## Known gaps

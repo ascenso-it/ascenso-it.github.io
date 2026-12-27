@@ -996,6 +996,7 @@ function findImages_(products, folder) {
     }
     const mime = file.getMimeType(), size = file.getSize();
     if (IMAGE_TYPES.indexOf(mime) < 0) return wrong('"' + file.getName() + '" non è un’immagine JPG, PNG o WebP.');
+    if (!size) return wrong('il file "' + file.getName() + '" è vuoto (0 byte): il caricamento non è riuscito. Cancellarlo dalla cartella delle immagini e caricarlo di nuovo; se è un’immagine copiata dal sito basta usare di nuovo "Copia le immagini del sito in Drive".');
     if (size > MAX_IMAGE_BYTES) return wrong('"' + file.getName() + '" è troppo grande (massimo 15 MB).');
     // id + size + time of the last change tell the build when a picture was swapped, even under the same name
     images.push({ slug: w.p.slug, kind: w.kind, draft: /\.draft(\.|$)/i.test(file.getName()), id: file.getId(), name: file.getName(), mime: mime, size: size, updated: file.getLastUpdated().getTime() });
@@ -1565,7 +1566,13 @@ function copiaImmaginiDalSito() {
 
   const have = {};
   const files = folder.getFiles();
-  while (files.hasNext()) { const f = files.next(); if (!f.isTrashed()) have[f.getName().toLowerCase()] = true; }
+  while (files.hasNext()) {
+    const f = files.next();
+    if (f.isTrashed()) continue;
+    // an empty file is a copy that did not arrive: into the bin, so that it is copied again
+    if (!f.getSize()) { f.setTrashed(true); continue; }
+    have[f.getName().toLowerCase()] = true;
+  }
   const bySlug = {};
   products.rows.forEach(function (p) { bySlug[p.slug] = p; });
   const base = 'https://raw.githubusercontent.com/' + (property_('GITHUB_REPO') || 'ascenso-it/ascenso-it.github.io') + '/main/src/assets/products/';
@@ -1579,9 +1586,11 @@ function copiaImmaginiDalSito() {
     const pic = wanted[i], name = String(pic.name), product = bySlug[pic.slug];
     if (!have[name.toLowerCase()]) {
       try {
-        const res = UrlFetchApp.fetch(base + encodeURIComponent(name), { muteHttpExceptions: true });
-        if (res.getResponseCode() !== 200) { failed.push(name); continue; }
-        folder.createFile(Utilities.newBlob(res.getContent(), PICTURE_TYPES[name.split('.').pop()], name));
+        const bytes = pictureBytes_(base + encodeURIComponent(name));
+        if (!bytes) { failed.push(name); continue; }
+        const file = folder.createFile(Utilities.newBlob(bytes, PICTURE_TYPES[name.split('.').pop()], name));
+        // Drive has answered "created" for files that turned out empty
+        if (!file.getSize()) { file.setTrashed(true); failed.push(name); continue; }
         have[name.toLowerCase()] = true;
         copied++;
       } catch (err) {
@@ -1610,6 +1619,17 @@ function copiaImmaginiDalSito() {
     (stopped ? ' Il tempo è finito prima della fine: usare di nuovo lo stesso comando per continuare.' : '') +
     ' Le immagini con "draft" nel nome sono bozze: sul sito portano la scritta "bozza".';
   return tell_(stopped || failed.length ? 'Immagini copiate in parte' : 'Immagini copiate', text);
+}
+
+/** The bytes of a picture of the site, or null. An answer without content is asked for once more. */
+function pictureBytes_(url) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return null;
+    const bytes = res.getContent();
+    if (bytes && bytes.length) return bytes;
+  }
+  return null;
 }
 
 /** The folder named in "Cartella immagini"; when that is empty, a new folder next to the sheet, written into the setting. */

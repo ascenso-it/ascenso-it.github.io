@@ -580,3 +580,39 @@ test('pictures: a file swapped in Drive under the same name is used and counts a
   assert.deepEqual(picture(), ['file-new0000000', 4, 12000]);
   assert.equal(changed(), true);
 });
+
+test('pictures: an empty file is never published, and the copy replaces it', () => {
+  const w = ready();
+  w.props.GITHUB_TOKEN = 'x';
+  const pictures = [{ slug: 'tubo-a', kind: 'photo', draft: true, name: 'tubo-a.photo.draft.jpg' }, { slug: 'tappo-b', kind: 'illustration', draft: true, name: 'tappo-b.illustration.draft.jpg' }];
+  let empty = 1;
+  w.respond = (url) => {
+    if (url.endsWith('/data/seed.json')) return { code: 200, body: JSON.stringify({ ...SEED, pictures }) };
+    // the first answer for this picture has no content: it is asked for again
+    if (url.endsWith('tubo-a.photo.draft.jpg') && empty-- > 0) return { code: 200, body: '', bytes: [] };
+    return { code: 200, body: '', bytes: [1, 2, 3] };
+  };
+  const live = () => w.files.filter((f) => !f.isTrashed()).map((f) => [f.getName(), f.getSize()]).sort();
+  const fromSheet = () => w.cell('Impostazioni', w.rowOf('Impostazioni', 'Voce', 'Immagini solo dal foglio'), 'Valore');
+  // Drive stores one of them empty: it goes to the bin, counts as failed, and the sheet does not take over the pictures
+  w.emptyUploads = ['tappo-b.illustration.draft.jpg'];
+  w.g.copiaImmaginiDalSito();
+  assert.deepEqual(live(), [['tubo-a.photo.draft.jpg', 3]]);
+  assert.equal(fromSheet(), 'No');
+  // an empty file already in the folder and named in the sheet (as after the first copy on Google) stops the publish
+  w.file('file-empty00000', 'tappo-b.illustration.draft.jpg', 'image/jpeg', []);
+  w.set('Prodotti', w.rowOf('Prodotti', 'Identificativo', 'tappo-b'), 'Disegno', 'tappo-b.illustration.draft.jpg');
+  const before = w.fetches.filter((x) => x.url.includes('/dispatches')).length;
+  const res = w.g.pubblica();
+  assert.equal(res.ok, false);
+  assert.match(res.message, /vuoto \(0 byte\)/);
+  assert.equal(w.fetches.filter((x) => x.url.includes('/dispatches')).length, before);
+  assert.equal(w.get({ q: 'export' }).imagesManaged, false);
+  // the next copy puts the empty one in the bin and copies it again
+  w.emptyUploads = [];
+  w.g.copiaImmaginiDalSito();
+  assert.deepEqual(live(), [['tappo-b.illustration.draft.jpg', 3], ['tubo-a.photo.draft.jpg', 3]]);
+  assert.equal(fromSheet(), 'Sì');
+  assert.deepEqual(plain(w.g.controllaDati()), []);
+  assert.equal(w.g.pubblica().ok, true);
+});

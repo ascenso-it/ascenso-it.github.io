@@ -108,7 +108,8 @@ export function makeWorld({ sender = 'owner@example.com', runner = 'owner@exampl
   // one Drive folder: w.files are its files; w.created counts folders made by the script
   const folder = {
     getFiles: () => { let i = 0; return { hasNext: () => i < w.files.length, next: () => w.files[i++] }; },
-    createFile: (blob) => { w.file('new-' + String(w.files.length).padStart(8, '0'), blob.name, blob.type, blob.bytes); return w.files.at(-1); },
+    // w.emptyUploads: names Drive stores without content, as it has done
+    createFile: (blob) => { w.file('new-' + String(w.files.length).padStart(8, '0'), blob.name, blob.type, (w.emptyUploads ?? []).includes(blob.name) ? [] : blob.bytes); return w.files.at(-1); },
     createFolder: (name) => { w.created.push(name); return folder; },
     getUrl: () => 'https://drive.google.com/drive/folders/folder12345',
   };
@@ -196,6 +197,6 @@ export function makeWorld({ sender = 'owner@example.com', runner = 'owner@exampl
   w.post = (data) => JSON.parse(context.doPost({ postData: { contents: JSON.stringify(data) } }).body);
   w.dump = () => JSON.stringify([w.sheets.map((s) => [s.name, [...s.cells]]), w.props, w.mails.length, w.fetches.length, w.triggers.length, w.sidebars.length]);
   // updated: time of the last change in Drive, in ms; later files are newer unless given
-  w.file = (id, name, mimeType = 'image/jpeg', bytes = [1, 2, 3], updated = 1000 + w.files.length) => w.files.push({ getId: () => id, getName: () => name, getMimeType: () => mimeType, getSize: () => bytes.length, isTrashed: () => false, getLastUpdated: () => new Date(updated), getBlob: () => ({ getBytes: () => bytes }) });
+  w.file = (id, name, mimeType = 'image/jpeg', bytes = [1, 2, 3], updated = 1000 + w.files.length) => w.files.push({ trashed: false, isTrashed() { return this.trashed; }, setTrashed(v) { this.trashed = v; return this; }, getId: () => id, getName: () => name, getMimeType: () => mimeType, getSize: () => bytes.length, getLastUpdated: () => new Date(updated), getBlob: () => ({ getBytes: () => bytes }) });
   return w;
 }

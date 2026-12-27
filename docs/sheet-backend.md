@@ -68,8 +68,10 @@ deployment that asks for a Google sign-in and opens only for the sheet's owner a
    script and read it, so keep it that narrow. Optional: `GITHUB_REPO`, `GITHUB_WORKFLOW`, `SITE_URL`,
    `SENDER_EMAIL`.
 4. Deploy > Manage deployments > pencil > Version: New version > Deploy. The public URL stays the same.
-5. Once the site has been deployed with `/data/seed.json` (any deploy from this version on), reload the sheet and use
-   `Ascenso > Manutenzione > Importa i dati dal sito`. It fills the tabs with the site's current data.
+5. Reload the sheet (the browser tab), then use `Ascenso > Manutenzione > Importa i dati dal sito`. It fills the tabs
+   with the site's current data. There is no file to find or upload: the script reads
+   <https://ascenso-it.github.io/data/seed.json>, a page the site build makes from the data files (it is not in the
+   repository or in Drive). It only has to answer, which it does after any deploy from this version on.
 6. `Manutenzione > Copia le immagini del sito in Drive` copies the product pictures the site has today (read from
    this public repository) into a Drive folder and writes their names in the `Foto` and `Disegno` columns. With
    "Cartella immagini" empty it creates the folder "Immagini sito Ascenso" next to the sheet. It skips files already
@@ -97,9 +99,23 @@ deployment that asks for a Google sign-in and opens only for the sheet's owner a
 
 1. Deploy > New deployment > Web app. Execute as: **User accessing the web app**. Who has access: **Anyone with
    Google account**. Copy the URL.
+   ```
+   https://script.google.com/macros/s/AKfycbwyN0RbNqHEbLItk4SjTR2Qno48_dpI90DEelLXnvbw_Kfio3LCM3z4-GDkD5ZU-rQ/exec
+   ```
 2. Share the sheet with the person by name, as editor (access by link or by group is refused).
 3. On the phone open `<that URL>?q=panel`, sign in, accept the permissions.
-4. iPhone: Safari > Share > Add to Home Screen. Android: Chrome menu > Add to Home screen.
+   ```
+   https://script.google.com/macros/s/AKfycbwyN0RbNqHEbLItk4SjTR2Qno48_dpI90DEelLXnvbw_Kfio3LCM3z4-GDkD5ZU-rQ/exec?q=panel
+   ```
+4. Put it on the Home Screen. iPhone, Safari: Share > Add to Home Screen. iPhone, Chrome: the share icon next to the
+   address > scroll down > Add to Home Screen (not in the "…" menu). Android: Chrome menu > Add to Home screen.
+
+**"Impossibile aprire il file in questo momento" / "Sorry, unable to open the file at this time"** (a Google Drive
+error page in place of the panel): that browser is signed in to more than one Google account, and Apps Script web
+apps then open with the wrong one, even when the right one is also signed in. It is a long-standing limit of Google's,
+not of the sheet's sharing. In that browser sign out of every Google account (accounts.google.com > Sign out of all
+accounts), sign in with the one that edits the sheet only, and open the address again. A private tab with that one
+account shows the same thing quickly. A phone with a single Google account, which is the usual case, does not meet it.
 
 After any later change to the script, both deployments need a new version.
 
@@ -142,6 +158,9 @@ one publish; one confirm and cancel; the restock email; a picture from the Drive
   advanced one would be a further thing to switch on at install. Identity, size and time of last change find the same
   swaps; the cost is that renaming a file and renaming it back counts as a change, and that publish downloads it again
   to find the same picture.
+- The first picture copy on Google (26 Dec 2026) left 2 of 70 files empty in Drive, and the publish then failed on
+  GitHub. The script now bins an empty copy and reports it as not copied, the next run copies it again, and
+  "Controlla i dati" and "Pubblica" stop on an empty picture with a message in the sheet.
 - A publish whose build fails on GitHub still counts as published for the automatic publishing, which does not try
   again until something else changes. "Com'è andata la pubblicazione?" shows the failure.
 - Exchange rates on the site are those of the last publish; `Cambi` shows today's.
