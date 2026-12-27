@@ -52,6 +52,25 @@ Actions, from the `Ascenso` menu, the side panel (`Ascenso > Apri il pannello`) 
 
 The sheet itself stays private. The site reads only what it shows: `?q=stock` gives codes, pieces and lead days.
 
+### What a cell becomes on the site
+
+The same pictures are in the office's Italian guide. The numbers pair a cell of the sheet with the place where it
+shows on the site. The site side is the review site on 27 Dec 2026, with test prices and test stock; the sheet side is
+a drawing of the sheet's rows, not a screenshot.
+
+A row of `Prodotti` and the top of that product's page:
+
+![A row of the Prodotti tab above the Tubo ANAS/107 page: name, short description, material, features and picture carry the same numbers in both](guide/foglio-sito-prodotto.png)
+
+Rows of `Codici` and `Sconti` and the size table of the same page. Stock reaches the site by itself within about a
+minute; the rest after `Pubblica sul sito`:
+
+![Rows of the Codici and Sconti tabs above the size table of the page: code, diameters, price, stock and quantity discounts carry the same numbers in both](guide/foglio-sito-codici.png)
+
+One price, before the change, after typing it in the sheet, and after publishing (12,50 is a made-up example):
+
+![The price of code 040610 on the site stays 9,99 after 12,50 is typed in the sheet and becomes 12,50 after Pubblica sul sito](guide/prezzo-prima-dopo.png)
+
 ### On a phone
 
 The Google Sheets phone app has no custom menus or side panels. Typing a stock number or choosing `Confermata` there

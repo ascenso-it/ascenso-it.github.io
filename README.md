@@ -56,8 +56,14 @@ Content and presentation are separate on purpose: editing a YAML, CSV or JSON fi
 templates, the scripts or the home page graphics): products, codes, prices,
 discounts, stock, shipping, product pictures, company details, every interface and page text, translations, the
 guide, the material tables and customer quotes, with a publish button and automatic translation:
-[docs/sheet-backend.md](docs/sheet-backend.md). Built, not yet run on Google. Once the sheet is in use, each build takes
-that data from the sheet, the files here become its copy, and the deploy commits them back: pull before editing.
+[docs/sheet-backend.md](docs/sheet-backend.md). Its first runs on Google are done and the rest is still to test (see
+"What has been tested"). Once the sheet is in use, each build takes that data from the sheet, the files here become its
+copy, and the deploy commits them back: pull before editing.
+
+What a cell of the sheet becomes on the site (test prices and test stock; the sheet side is a drawing, and two more
+pictures are in [docs/sheet-backend.md](docs/sheet-backend.md#what-a-cell-becomes-on-the-site)):
+
+![Rows of the Codici and Sconti tabs above the size table of a product page: code, diameters, price, stock and quantity discounts carry the same numbers in both](docs/guide/foglio-sito-codici.png)
 
 ## Ground rules
 
@@ -318,7 +324,8 @@ Last full local pass: 25 Dec 2026, on a fresh copy installed with `npm ci`.
   the site's files; and the Cloudflare workflow and deployment. Treat their first runs as tests and read the logs.
   The tests to run on Google, with steps and expected results: [docs/sheet-tests.md](docs/sheet-tests.md).
 - **Office guide:** the Italian guide for the office is a Google Doc in the company's Drive folder, not in this
-  repository; only the pictures it shows are here, in [docs/guide/](docs/guide/README.md).
+  repository; the pictures it shows are here, in [docs/guide/](docs/guide/README.md), and were inserted into it from
+  there (27 Dec 2026).
 
 ## Known gaps
 

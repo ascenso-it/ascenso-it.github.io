@@ -1,7 +1,9 @@
 # Pictures for the office guide
 
 The office's guide to editing the site is a Google Doc in Italian, kept in the company's Drive folder next to the
-sheet. These pictures are shown in it: what a cell of the sheet becomes on the site.
+sheet. These pictures are shown in it, in `docs/sheet-backend.md` and in the main README: what a cell of the sheet
+becomes on the site. The Google Doc holds its own copies, taken from here when they were inserted, so a picture
+changed here has to be inserted there again.
 
 | File | Shows |
 |---|---|
