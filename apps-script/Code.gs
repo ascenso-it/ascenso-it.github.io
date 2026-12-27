@@ -883,7 +883,8 @@ function siteSections_(book, data) {
   }
 
   ['catalog', 'guide'].forEach(function (kind) {
-    const list = rows('translations').filter(function (r) { return r.kind === kind && r.it; });
+    // a row marked "Non usata" stays in the sheet, in case its Italian text comes back, but leaves the site's files
+    const list = rows('translations').filter(function (r) { return r.kind === kind && r.it && r.state !== TEXT_STATE.unused; });
     if (!list.length) return;
     out.translations = out.translations || {};
     const texts = out.translations[kind] = {};

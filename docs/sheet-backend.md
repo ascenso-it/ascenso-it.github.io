@@ -42,7 +42,8 @@ Actions, from the `Ascenso` menu, the side panel (`Ascenso > Apri il pannello`) 
   Script). A translation someone has typed is never overwritten in `Traduzioni`; in `Testi` a changed Italian text is
   translated again, legal pages included, and the row is flagged. Placeholders like `{year}` and the brand names must
   come back unchanged, or the result is discarded and reported. A failed translation never stops a publish: the site
-  shows English, then Italian.
+  shows English, then Italian. A row marked `Non usata` (its Italian text is no longer on the site) stays in the
+  sheet but is left out of the site's files; if the same Italian text comes back, its translations are used again.
 - **Automatic publishing**, off by default (`Impostazioni > Pubblicazione automatica`): at night the sheet publishes by
   itself when something changed and the checks pass; if they fail it emails the office the problems instead.
 - **The repository follows the sheet.** After each publish the deploy commits the sheet's data back to `main` (author
@@ -127,7 +128,8 @@ stops with a message naming the missing keys.
 
 **To test on Google first:** the panel URL from a plain Gmail account and from a Workspace account; an account that
 is not an editor (must be refused); the public URL with `?q=panel` in a private window (must show the refusal text);
-one publish; one confirm and cancel; the restock email; a picture from the Drive folder.
+one publish; one confirm and cancel; the restock email; a picture from the Drive folder. The full list, with the steps
+and the result to expect for each, is in [sheet-tests.md](sheet-tests.md).
 
 ## How the site uses it
 

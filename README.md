@@ -314,8 +314,11 @@ Last full local pass: 25 Dec 2026, on a fresh copy installed with `npm ci`.
   an Italian sentence changed in the sheet was machine-translated into the five other languages, the site was built
   from the sheet, and the deploy committed the data back to `main` (`1ff89a1`, `b63ba81`).
 - **Not tested yet:** on Google, automatic nightly publishing, confirming a request, the restock email, swapping a
-  picture, sending from a company address, the panel in Safari; and the Cloudflare workflow and deployment.
-  Treat their first runs as tests and read the logs.
+  picture, sending from a company address, the panel in Safari, the change that leaves unused translations out of
+  the site's files; and the Cloudflare workflow and deployment. Treat their first runs as tests and read the logs.
+  The tests to run on Google, with steps and expected results: [docs/sheet-tests.md](docs/sheet-tests.md).
+- **Office guide:** the Italian guide for the office is a Google Doc in the company's Drive folder, not in this
+  repository; only the pictures it shows are here, in [docs/guide/](docs/guide/README.md).
 
 ## Known gaps
 

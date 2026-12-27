@@ -83,7 +83,14 @@ test('the real files of the site go through the sheet unchanged', () => {
     materials: json('data/materials.json'), testimonials: json('data/testimonials.json'),
   };
   const w = ready({ ...BASE, ...real });
-  assert.deepEqual(exported(w), real);
+  // the products of this test are not the site's, so the sheet marks the site's product texts "Non usata" and keeps
+  // them out of the export: those are checked in the tab itself, everything else in the export
+  const out = exported(w);
+  assert.deepEqual({ ...out, translations: { ...out.translations, catalog: real.translations.catalog } }, real);
+  const kept = new Map(w.rows('Traduzioni').map((row, i) => [row[0], i + 2]));
+  for (const l of LANGS) {
+    for (const [it, text] of Object.entries(real.translations.catalog[l])) assert.equal(w.cell('Traduzioni', kept.get(it), HEAD[l]), text, `${l}: ${it}`);
+  }
   const wrong = problems(w).split('\n').filter((p) => p && !/BCE|Banca centrale/.test(p)); // the test feed has few currencies
   assert.deepEqual(wrong, []);
 });
@@ -164,11 +171,15 @@ test('new Italian text gets a row, five translations and the state Automatica; t
   assert.deepEqual(LANGS.map((l) => w.cell('Traduzioni', r, HEAD[l])), LANGS.map((l) => `[${l}] Tappo l'originale, > 3 mm`));
   assert.equal(w.cell('Traduzioni', r, 'Stato'), 'Automatica');
   assert.equal(state(w, 'Tappo per vuoto.'), 'Non usata');
-  assert.equal(w.get({ q: 'export' }).translations.catalog.en['Tappo per vuoto.'], 'en: Tappo per vuoto.');
+  // the unused row keeps its translations in the sheet but leaves the site's files
+  assert.equal(w.cell('Traduzioni', tr(w, 'Tappo per vuoto.'), HEAD.en), 'en: Tappo per vuoto.');
+  assert.equal('Tappo per vuoto.' in w.get({ q: 'export' }).translations.catalog.en, false);
   assert.equal(plain(w.g.pannello('home')).waiting, 0);
   w.set('Prodotti', 2, 'Descrizione breve', 'Tappo per vuoto.');
   w.g.menuTraduci();
   assert.equal(state(w, 'Tappo per vuoto.'), 'Automatica');
+  // back in use: its translations come back without being made again
+  assert.equal(w.get({ q: 'export' }).translations.catalog.en['Tappo per vuoto.'], 'en: Tappo per vuoto.');
 });
 
 test('a filled translation is never overwritten, a correction by hand counts as checked', () => {
