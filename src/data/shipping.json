@@ -8,7 +8,7 @@
   "defaultItemGrams": 100,
   "maxKg": 30,
   "services": [ "economy", "standard", "express" ],
-  "eu": [ "IT", "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE" ],
+  "eu": [ "IT", "DE", "FR", "ES", "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "GR", "HU", "IE", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "SE" ],
   "countries": {
     "IT": "it",
     "DE": "de-fr",

@@ -1,7 +1,7 @@
 family: tubing
 order: 10
 name: "Tubo Lattice"
-summary: "Tubo in puro lattice per uso sanitario. Sterilizzabile in autoclave."
+summary: "Tubo in puro lattice per uso sanitario. Sterilizzabile in autoclave. TEST."
 material: "Lattice di gomma naturale"
 use: "Uso sanitario."
 features:
